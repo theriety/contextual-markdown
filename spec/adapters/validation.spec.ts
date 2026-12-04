@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parse } from '#index';
+import { parse, stringify } from '#index';
 
 import type { Adapter, CustomBlock, MdcxNode } from '#index';
 
@@ -38,7 +38,6 @@ describe('adapter result validation', () => {
       expect.objectContaining({ cause, code: 'MDCX_AST_INVALID' }),
     );
   });
-
   it('should reject a valid hook node made invalid by its authoritative native envelope', () => {
     const adapter: Adapter = {
       custom: {
@@ -65,6 +64,62 @@ describe('adapter result validation', () => {
 
     expect(() => parse('- Item', { adapters: { item: adapter } })).toThrow();
   });
+  it.each([
+    null,
+    [],
+    false,
+    { 'invalid key': {} },
+    { notice: null },
+    { notice: { kind: 'invalid kind' } },
+    { notice: { custom: {} } },
+    { notice: { custom: { parse: () => null } } },
+  ])(
+    'should reject malformed adapter registrations at both entrypoints: %j',
+    (adapters) => {
+      expect(() =>
+        Reflect.apply(parse, undefined, ['Body', { adapters }]),
+      ).toThrow();
+      expect(() =>
+        Reflect.apply(stringify, undefined, [
+          { type: 'root', children: [] },
+          { adapters },
+        ]),
+      ).toThrow();
+    },
+  );
+  it.each([
+    undefined,
+    false,
+    'body',
+    [],
+    { type: 'text', value: 'inline' },
+    { type: 'root', children: [] },
+  ])('should reject malformed parser results: %j', (result) => {
+    const adapters = {
+      notice: { custom: { parse: () => result, stringify: () => null } },
+    };
+
+    expect(() =>
+      Reflect.apply(parse, undefined, [
+        ':: custom:notice\n  Body\n;;',
+        { adapters },
+      ]),
+    ).toThrow();
+  });
+
+  it.each([undefined, false, 42, {}, []])(
+    'should reject non-string writer results: %j',
+    (result) => {
+      const adapters = {
+        notice: { custom: { parse: () => null, stringify: () => result } },
+      };
+      const ast = parse(':: custom:notice\n  Body\n;;').json();
+
+      expect(() =>
+        Reflect.apply(stringify, undefined, [ast, { adapters }]),
+      ).toThrow();
+    },
+  );
 
   it('should reject duplicate source references before a parser can erase their bodies', () => {
     const adapter: Adapter<CustomBlock<string>> = {
@@ -100,6 +155,33 @@ describe('adapter result validation', () => {
     expect(() =>
       parse(
         ':: custom:notice#same\n  First\n;;\n\n:: custom:notice#same\n  Second\n;;',
+        { adapters: { notice: adapter } },
+      ),
+    ).toThrowError(
+      expect.objectContaining({ code: 'MDCX_DUPLICATE_IDENTITY' }),
+    );
+  });
+
+  it('should reject invalid caller trees before invoking custom serialization', () => {
+    const adapter: Adapter = {
+      custom: {
+        parse: () => null,
+        stringify: () => {
+          throw new Error('Hook ran before source validation');
+        },
+      },
+    };
+    const node: CustomBlock<string> = {
+      type: 'notice',
+      kind: 'custom',
+      form: 'block',
+      ref: 'same',
+      children: [],
+    };
+
+    expect(() =>
+      stringify(
+        { type: 'root', children: [node, { ...node }] },
         { adapters: { notice: adapter } },
       ),
     ).toThrowError(
@@ -149,6 +231,24 @@ describe('adapter result validation', () => {
 
     expect(() =>
       parse(':: custom:notice\n  Body\n;;', { adapters: { notice: adapter } }),
+    ).toThrowError(expect.objectContaining({ cause }));
+  });
+
+  it('should preserve writer failure context and the original cause', () => {
+    const cause = new Error('Writer failure');
+    const adapter: Adapter = {
+      custom: {
+        parse: () => null,
+        stringify: () => {
+          throw cause;
+        },
+      },
+    };
+
+    expect(() =>
+      stringify(parse(':: custom:notice\n  Body\n;;'), {
+        adapters: { notice: adapter },
+      }),
     ).toThrowError(expect.objectContaining({ cause }));
   });
 });

@@ -4,6 +4,10 @@ export { parse } from '#parse';
 
 export { ParseError } from '#parser/errors';
 
+export { stringify } from '#stringify';
+
+export { StringifyError } from '#stringifier/errors';
+
 export type { ParseErrorCode } from '#parser/errors';
 
 export type {
@@ -15,6 +19,12 @@ export type {
   BaseParseOptions,
   ParseOptions,
 } from '#parser/types';
+
+export type {
+  ClosingMarkerPolicy,
+  StringifyOptions,
+  WriterContext,
+} from '#stringifier/types';
 
 export type { NodePath } from '#tree';
 

@@ -10,6 +10,8 @@ import { assertAnnotationNesting } from '#parser/annotation/nesting';
 
 import { validateAnnotationNode } from '#parser/annotation/syntax';
 
+import { stringify } from '#stringify';
+
 import { validateTree } from '#tree';
 
 describe('fn:assertAnnotationNesting', () => {
@@ -94,7 +96,6 @@ describe('fn:validateTree', () => {
       validateTree({ type: 'root', attributes: { value }, children: [] }),
     ).toThrow();
   });
-
   it('should reject non-data collection members without invoking accessors', () => {
     const accesses: string[] = [];
     const accessor = {
@@ -193,7 +194,6 @@ describe('fn:parse', () => {
       }),
     );
   });
-
   it.each([
     {
       source: ':note[X]{x: ' + '['.repeat(5000) + '0' + ']'.repeat(5000) + '}',
@@ -227,6 +227,18 @@ describe('fn:parse', () => {
     );
   });
 
+  it('should preserve multiline attribute keys and values through canonical output', () => {
+    const ast = {
+      type: 'root' as const,
+      children: [],
+      attributes: { ['line\nkey']: 'first\nsecond\rthird' },
+    };
+
+    const source = stringify(ast);
+
+    expect(parse(source).json()).toMatchObject(ast);
+    expect(stringify(parse(source))).toBe(source);
+  });
   it.each(['{<<: {x: 1}}', '{true: value}'])(
     'should reject unsupported YAML data %s',
     (mapping) => {
