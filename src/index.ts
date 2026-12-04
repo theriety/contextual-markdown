@@ -10,6 +10,8 @@ export { stringify } from '#stringify';
 
 export { StringifyError } from '#stringifier/errors';
 
+export { ValidationError } from '#validator/errors';
+
 export type { ParseErrorCode } from '#parser/errors';
 
 export type {
@@ -29,6 +31,24 @@ export type {
 } from '#stringifier/types';
 
 export type { NodePath } from '#tree';
+
+export type { ValidatedRoot } from '#validator/inference';
+
+export type {
+  StandardSchemaV1,
+  StandardSchemaProps,
+  StandardSchemaTypes,
+  StandardSchemaResult,
+  StandardSchemaIssue,
+  NodeSelector,
+  AttributeValidators,
+  NodeRule,
+  ChildPattern,
+  ChildRepetition,
+  MdcxSchema,
+  ValidationErrorCode,
+  ValidationIssue,
+} from '#validator/types';
 
 export type {
   JsonValue,
