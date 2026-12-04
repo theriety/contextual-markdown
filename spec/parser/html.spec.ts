@@ -2,9 +2,79 @@ import { describe, expect, it } from 'vitest';
 
 import { parse } from '#parse';
 
+import { stringify } from '#stringify';
+
 import { normalize } from '#tree';
 
 describe('HTML annotation boundaries', () => {
+  it('should preserve an incomplete style opener across its qualified block envelope', () => {
+    const value = '<style\n  type="text/css">\n\nfoo';
+    const source = ':: html:html#styles\n' + value + '\n;; #styles';
+    const tree = parse(source).json();
+
+    expect(tree).toMatchObject({
+      children: [
+        {
+          type: 'html',
+          kind: 'html',
+          form: 'block',
+          ref: 'styles',
+          value,
+          range: {
+            start: { line: 1, column: 1, offset: 0 },
+            end: { line: 6, column: 11, offset: source.length },
+          },
+        },
+      ],
+    });
+
+    for (const closingMarkers of ['all', 'none'] as const) {
+      const canonical = stringify(tree, {
+        closingMarkers,
+        includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+      });
+
+      expect(canonical.endsWith(';; #styles')).toBe(closingMarkers === 'all');
+      expect(normalize(parse(canonical).json())).toEqual(normalize(tree));
+      expect(
+        stringify(parse(canonical), {
+          closingMarkers,
+          includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+        }),
+      ).toBe(canonical);
+    }
+  });
+
+  it('should retain unclosed HTML while consuming only its owning assertion', () => {
+    const source =
+      ':: html:html#styles\n<style>\nbody { color: red }\n;; #styles';
+    const tree = parse(source).json();
+
+    expect(normalize(tree)).toMatchObject({
+      children: [
+        {
+          type: 'html',
+          kind: 'html',
+          form: 'block',
+          ref: 'styles',
+          value: '<style>\nbody { color: red }',
+        },
+      ],
+    });
+    const canonical = stringify(tree, {
+      closingMarkers: 'all',
+      includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+    });
+    expect(canonical).toContain('\n;; #styles');
+    expect(normalize(parse(canonical).json())).toEqual(normalize(tree));
+    expect(
+      stringify(parse(canonical), {
+        closingMarkers: 'all',
+        includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+      }),
+    ).toBe(canonical);
+  });
+
   it('should distinguish indented literal markers from aligned control markers', () => {
     const tree = parse(':: html:#s\n  <style>\n  ;; #literal\n;; #s').json();
 
@@ -28,6 +98,21 @@ describe('HTML annotation boundaries', () => {
       end: { line: 4, column: 6, offset: source.length },
     });
     expect(node).toMatchObject({ value: '<style>😀\nx' });
+  });
+
+  it('should preserve trailing HTML newlines and tab-only literal lines', () => {
+    const tree = parse(':: html:html#s\n  <style>\n  \t\n  \n;; #s').json();
+
+    expect(tree).toMatchObject({ children: [{ value: '<style>\n\t\n' }] });
+    const source = stringify(tree, {
+      includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+    });
+    expect(normalize(parse(source).json())).toEqual(normalize(tree));
+    expect(
+      stringify(parse(source), {
+        includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+      }),
+    ).toBe(source);
   });
 
   it('should reject a local mismatch rather than search a parent reference', () => {
@@ -73,5 +158,23 @@ describe('HTML annotation boundaries', () => {
       { kind: 'other' },
       { type: 'html', value: '<style>' },
     ]);
+  });
+
+  it('should preserve HTML semantics in each optional closing-marker mode', () => {
+    const tree = parse(':: html:html#s\n  <style>\n  ;; literal\n;; #s').json();
+
+    for (const closingMarkers of ['all', 'auto', 'none'] as const) {
+      const source = stringify(tree, {
+        closingMarkers,
+        includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+      });
+      expect(normalize(parse(source).json())).toEqual(normalize(tree));
+      expect(
+        stringify(parse(source), {
+          closingMarkers,
+          includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+        }),
+      ).toBe(source);
+    }
   });
 });

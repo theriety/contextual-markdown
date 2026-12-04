@@ -1,15 +1,26 @@
+import { stringify } from '#stringify';
+
 import { validateTree, walk } from '#tree';
+
+import type { StringifyOptions } from '#stringifier/types';
 
 import type { DeepReadonly, MdcxNode, MdcxRoot, NativeNode } from '#types';
 
 /** identity index from reference to the nodes carrying it in each namespace */
 type IdentityIndex<A extends string> = Map<string, Map<string, MdcxNode<A>>>;
 
+/** reads the private tree of a document; assigned by the class static block */
+let readRoot: <A extends string>(document: Mdcx<A>) => MdcxRoot<A>;
+
 /**
  * immutable MDCX document wrapping one validated plain-JSON semantic tree
  * @template A application namespaces the tree may use
  */
 export class Mdcx<A extends string = never> {
+  static {
+    readRoot = (document) => document.#ast;
+  }
+
   readonly #ast: MdcxRoot<A>;
 
   #identities?: IdentityIndex<A>;
@@ -82,6 +93,34 @@ export class Mdcx<A extends string = never> {
       | DeepReadonly<MdcxNode<A>>
       | undefined;
   }
+
+  /**
+   * serializes the document with default output options
+   * @returns MDCX source with the default `includes` selection, which omits kind and type selectors
+   */
+  public toString(): string {
+    return this.stringify();
+  }
+
+  /**
+   * serializes the document
+   * @param options profile, closing-marker and `includes` output controls
+   * @returns MDCX source with the selected metadata
+   */
+  public stringify(options?: StringifyOptions): string {
+    return stringify(this.#ast, options);
+  }
+}
+
+/**
+ * unwraps a document object to its semantic tree without copying it
+ * @param input document object or plain tree
+ * @returns the plain semantic tree, frozen when the input is a document object
+ */
+export function toRoot<A extends string>(
+  input: Mdcx<A> | MdcxRoot<A>,
+): MdcxRoot<A> {
+  return input instanceof Mdcx ? readRoot(input) : input;
 }
 
 /**

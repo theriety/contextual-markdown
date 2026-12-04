@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Mdcx } from '#mdcx';
 import { parse } from '#parse';
 import { ParseError } from '#parser/errors';
+import { stringify } from '#stringify';
 
 import type { MdcxRoot } from '#types';
 
@@ -41,6 +42,15 @@ describe('cl:Mdcx', () => {
       const document = parse(source);
 
       expect(Mdcx.fromJson(document.json()).json()).toEqual(document.json());
+    });
+
+    it('should restore a document from serialized JSON text', () => {
+      const document = parse(source);
+      const serialized = JSON.stringify(document);
+
+      expect(Mdcx.fromJson(JSON.parse(serialized)).stringify()).toBe(
+        document.stringify(),
+      );
     });
 
     it('should reject a non-document value', () => {
@@ -156,5 +166,23 @@ describe('cl:Mdcx', () => {
 
       expect(document.get('a')).toMatchObject({ type: 'note', ref: 'a' });
     });
+  });
+
+  describe('fn:stringify', () => {
+    it('should serialize like the stringify function', () => {
+      const document = parse(source);
+
+      expect(document.stringify()).toBe(stringify(document.json()));
+      expect(document.stringify({ closingMarkers: 'none' })).toBe(
+        stringify(document.json(), { closingMarkers: 'none' }),
+      );
+      expect(String(document)).toBe(document.stringify());
+    });
+  });
+});
+
+describe('fn:stringify', () => {
+  it('should accept a wrapped document', () => {
+    expect(stringify(parse(source))).toBe(stringify(parse(source).json()));
   });
 });
