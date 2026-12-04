@@ -1,0 +1,124 @@
+import { validateTree, walk } from '#tree';
+
+import type { DeepReadonly, MdcxNode, MdcxRoot, NativeNode } from '#types';
+
+/** identity index from reference to the nodes carrying it in each namespace */
+type IdentityIndex<A extends string> = Map<string, Map<string, MdcxNode<A>>>;
+
+/**
+ * immutable MDCX document wrapping one validated plain-JSON semantic tree
+ * @template A application namespaces the tree may use
+ */
+export class Mdcx<A extends string = never> {
+  readonly #ast: MdcxRoot<A>;
+
+  #identities?: IdentityIndex<A>;
+
+  /**
+   * validates and captures a detached, deeply frozen snapshot of a document tree
+   * @param ast plain-object semantic document
+   */
+  constructor(ast: MdcxRoot<A>) {
+    validateTree(ast);
+    this.#ast = deepFreeze(structuredClone(ast));
+  }
+
+  /**
+   * restores a document from its JSON export
+   * @param json plain-JSON document tree, such as the output of `json()`
+   * @returns the validated document
+   */
+  public static fromJson<A extends string = never>(json: unknown): Mdcx<A> {
+    // the constructor validates the tree before cloning it
+    return new Mdcx(json as MdcxRoot<A>);
+  }
+
+  /**
+   * exports the semantic tree as plain JSON
+   * @returns a detached mutable copy of the document tree
+   */
+  public json(): MdcxRoot<A> {
+    return structuredClone(this.#ast);
+  }
+
+  /**
+   * supports `JSON.stringify(document)` by emitting the semantic tree
+   * @returns a detached mutable copy of the document tree
+   */
+  public toJSON(): MdcxRoot<A> {
+    return this.json();
+  }
+
+  /**
+   * looks up a node by its persistent reference
+   * @param ref reference written as `#ref` in the source
+   * @param kind namespace to search; omit to search every namespace
+   * @returns a read-only view of the node, or undefined when no node carries the reference
+   * @throws {RangeError} when `kind` is omitted and several namespaces share the reference
+   */
+  public get(
+    ref: string,
+    kind: 'common',
+  ): DeepReadonly<NativeNode<A>> | undefined;
+  public get(ref: string, kind?: string): DeepReadonly<MdcxNode<A>> | undefined;
+  public get(
+    ref: string,
+    kind?: string,
+  ): DeepReadonly<MdcxNode<A>> | undefined {
+    this.#identities ??= indexIdentities(this.#ast);
+    const namespaces = this.#identities.get(ref);
+
+    if (kind !== undefined) {
+      return namespaces?.get(kind) as DeepReadonly<MdcxNode<A>> | undefined;
+    }
+
+    if (namespaces !== undefined && namespaces.size > 1) {
+      throw new RangeError(
+        `Reference "${ref}" exists in several namespaces (${[...namespaces.keys()].join(', ')}); pass a kind to choose one.`,
+      );
+    }
+
+    return namespaces?.values().next().value as
+      | DeepReadonly<MdcxNode<A>>
+      | undefined;
+  }
+}
+
+/**
+ * indexes every referenced node by reference and namespace
+ * @param root validated document tree whose identities are unique
+ * @returns reference to namespace to node lookup
+ */
+function indexIdentities<A extends string>(
+  root: MdcxRoot<A>,
+): IdentityIndex<A> {
+  const index: IdentityIndex<A> = new Map();
+
+  walk(root, ({ node }) => {
+    if (node.ref === undefined) {
+      return;
+    }
+
+    const namespaces = index.get(node.ref) ?? new Map<string, MdcxNode<A>>();
+    namespaces.set(node.kind ?? 'common', node as MdcxNode<A>);
+    index.set(node.ref, namespaces);
+  });
+
+  return index;
+}
+
+/**
+ * freezes a freshly cloned JSON tree in place
+ * @param value detached plain-JSON value
+ * @returns the same value, deeply frozen
+ */
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    for (const child of Object.values(value)) {
+      deepFreeze(child);
+    }
+    Object.freeze(value);
+  }
+
+  return value;
+}
