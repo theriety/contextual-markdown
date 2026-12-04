@@ -1,0 +1,8 @@
+{
+  "source": "https://html.spec.whatwg.org/entities.json",
+  "sourceSha256": "d741d877ac77c4194c4ad526b5b4a19aef8dfe411ab840a466891cdbb9f362e6",
+  "retrieved": "2026-09-09",
+  "entries": 2125,
+  "selection": "Only named references ending in a semicolon, required by CommonMark 0.31.2. Values retain the WHATWG characters field.",
+  "license": "https://html.spec.whatwg.org/multipage/acknowledgements.html#acknowledgements"
+}
