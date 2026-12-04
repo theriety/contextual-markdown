@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { diff } from '#diff';
 import { Mdcx } from '#mdcx';
 import { parse } from '#parse';
 import { ParseError } from '#parser/errors';
@@ -179,10 +180,35 @@ describe('cl:Mdcx', () => {
       expect(String(document)).toBe(document.stringify());
     });
   });
+
+  describe('fn:diff', () => {
+    it('should compare against wrapped and plain targets alike', () => {
+      const before = parse('Hello');
+      const after = parse('Hello world');
+
+      expect(before.diff(after)).toEqual(diff(before.json(), after.json()));
+      expect(before.diff(after.json())).toEqual(
+        diff(before.json(), after.json()),
+      );
+    });
+  });
 });
 
 describe('fn:stringify', () => {
   it('should accept a wrapped document', () => {
     expect(stringify(parse(source))).toBe(stringify(parse(source).json()));
+  });
+});
+
+describe('fn:diff', () => {
+  it('should accept wrapped documents and report frozen snapshots', () => {
+    const before = parse('Hello');
+    const after = parse('Hello world');
+    const result = diff(before, after);
+
+    expect(result).toEqual(diff(before.json(), after.json()));
+    expect(result.sourceAst).toEqual(before.json());
+    expect(result.targetAst).toEqual(after.json());
+    expect(Object.isFrozen(result.sourceAst)).toBe(true);
   });
 });

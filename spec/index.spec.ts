@@ -8,6 +8,7 @@ describe('mod:index', () => {
       'Mdcx',
       'ParseError',
       'StringifyError',
+      'diff',
       'parse',
       'stringify',
     ]);
