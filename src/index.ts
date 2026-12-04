@@ -1,3 +1,5 @@
+export { diff } from '#diff';
+
 export { Mdcx } from '#mdcx';
 
 export { parse } from '#parse';

@@ -1,3 +1,4 @@
+import { diff } from '#diff';
 import { stringify } from '#stringify';
 
 import { validateTree, walk } from '#tree';
@@ -5,6 +6,8 @@ import { validateTree, walk } from '#tree';
 import type { StringifyOptions } from '#stringifier/types';
 
 import type { DeepReadonly, MdcxNode, MdcxRoot, NativeNode } from '#types';
+
+import type { Diff } from '#types/diff';
 
 /** identity index from reference to the nodes carrying it in each namespace */
 type IdentityIndex<A extends string> = Map<string, Map<string, MdcxNode<A>>>;
@@ -109,6 +112,15 @@ export class Mdcx<A extends string = never> {
    */
   public stringify(options?: StringifyOptions): string {
     return stringify(this.#ast, options);
+  }
+
+  /**
+   * compares this document against an edited snapshot
+   * @param target edited document or plain tree
+   * @returns snapshot-relative semantic changes and their counts
+   */
+  public diff(target: Mdcx<string> | MdcxRoot<string>): Diff {
+    return diff(this.#ast, target);
   }
 }
 

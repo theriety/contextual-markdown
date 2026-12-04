@@ -1,11 +1,34 @@
 import { describe, expect, it } from 'vitest';
 
-import { parse, stringify } from '#index';
+import { diff, parse, stringify } from '#index';
 import { parseInlineContent } from '#parse';
 import { stringifyInlineContent } from '#stringify';
 import { getTextContent, isNativeNode, normalize, validateTree } from '#tree';
 
 describe('documented public API examples [R37]', () => {
+  it('should report a heading text edit against both document snapshots', () => {
+    const before = parse(':: common:#welcome # Hello ;;').json();
+    const after = parse(':: common:#welcome # Hello, world! ;;').json();
+    const changes = diff(before, after);
+
+    expect(changes.summary).toEqual({
+      inserts: 0,
+      deletes: 0,
+      updates: 1,
+      moves: 0,
+    });
+    expect(changes.operations).toMatchObject([
+      {
+        type: 'update',
+        sourcePath: ['children', 0, 'children', 0],
+        targetPath: ['children', 0, 'children', 0],
+        from: { value: 'Hello' },
+        to: { value: 'Hello, world!' },
+      },
+    ]);
+    expect(normalize(parse(stringify(after)).json())).toEqual(normalize(after));
+  });
+
   it('should preserve an application document and directly identified native heading', () => {
     const ast = parse(
       '---\nkind: notion\ntype: page\nref: page-1\ntags: [guide, reference]\n---\n:: common:#section-1\n  # Introduction\n;; #section-1\n\nThis is **important**.',
