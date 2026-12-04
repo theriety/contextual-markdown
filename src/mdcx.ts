@@ -2,12 +2,17 @@ import { diff } from '#diff';
 import { stringify } from '#stringify';
 
 import { validateTree, walk } from '#tree';
+import { validateDocument } from '#validate';
 
 import type { StringifyOptions } from '#stringifier/types';
 
 import type { DeepReadonly, MdcxNode, MdcxRoot, NativeNode } from '#types';
 
 import type { Diff } from '#types/diff';
+
+import type { ValidationError } from '#validator/errors';
+import type { ValidatedRoot } from '#validator/inference';
+import type { MdcxSchema } from '#validator/types';
 
 /** identity index from reference to the nodes carrying it in each namespace */
 type IdentityIndex<A extends string> = Map<string, Map<string, MdcxNode<A>>>;
@@ -18,8 +23,9 @@ let readRoot: <A extends string>(document: Mdcx<A>) => MdcxRoot<A>;
 /**
  * immutable MDCX document wrapping one validated plain-JSON semantic tree
  * @template A application namespaces the tree may use
+ * @template R root type proven so far; narrowed by `validate()`
  */
-export class Mdcx<A extends string = never> {
+export class Mdcx<A extends string = never, R = MdcxRoot<A>> {
   static {
     readRoot = (document) => document.#ast;
   }
@@ -51,15 +57,15 @@ export class Mdcx<A extends string = never> {
    * exports the semantic tree as plain JSON
    * @returns a detached mutable copy of the document tree
    */
-  public json(): MdcxRoot<A> {
-    return structuredClone(this.#ast);
+  public json(): R {
+    return structuredClone(this.#ast) as R;
   }
 
   /**
    * supports `JSON.stringify(document)` by emitting the semantic tree
    * @returns a detached mutable copy of the document tree
    */
-  public toJSON(): MdcxRoot<A> {
+  public toJSON(): R {
     return this.json();
   }
 
@@ -95,6 +101,21 @@ export class Mdcx<A extends string = never> {
     return namespaces?.values().next().value as
       | DeepReadonly<MdcxNode<A>>
       | undefined;
+  }
+
+  /**
+   * checks the document against a content-model schema
+   * @param schema root selectors, per-selector rules, and the unknown-node policy
+   * @returns this same document, typed with the root shape the schema proves
+   * @throws {ValidationError} MDCX_SCHEMA_VIOLATION listing every violation, or
+   *   MDCX_SCHEMA_INVALID when the schema itself is malformed
+   */
+  public validate<const S extends MdcxSchema>(
+    schema: S,
+  ): Mdcx<A, ValidatedRoot<A, R, S>> {
+    validateDocument(this.#ast, schema);
+
+    return this as unknown as Mdcx<A, ValidatedRoot<A, R, S>>;
   }
 
   /**
