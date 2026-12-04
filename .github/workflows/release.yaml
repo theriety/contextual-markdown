@@ -1,0 +1,33 @@
+name: Release
+
+# publishes a GitHub release published on a v* tag, after `presetter run release:pr` prepared its commit: a pre-release
+# gets the package as a tarball on itself, a full release goes to npm with provenance through trusted publishing
+# NOTE: npm trusted publishing checks the calling workflow's file name, so register this file, release.yaml, as the
+#       package's trusted publisher
+# NOTE: trusted publishing cannot make a package's first publish, so the first release of mdcx needs an NPM_AUTH_TOKEN
+#       secret; once the package exists and trusts this file, delete the secret
+on:
+  release:
+    types: [published]
+  # reruns the publish of a release already published, e.g. after a partial npm publish; work already done is skipped
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: v* tag of a published GitHub release to publish again
+        type: string
+        required: true
+
+jobs:
+  release:
+    permissions:
+      # upload tarballs, rewrite the release note, prune pre-releases
+      contents: write
+      # npm trusted publishing and provenance
+      id-token: write
+    uses: alvis/presetter/.github/workflows/release.yaml@v10.0.0
+    with:
+      # empty on a release event, which then publishes its own release
+      tag: ${{ inputs.tag || '' }}
+    secrets:
+      # only for the first publish; trusted publishing goes first whenever it can
+      NPM_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
