@@ -1,0 +1,451 @@
+<div align="center">
+
+<img src="./logo.svg" alt="MDCX logo" width="220" />
+
+# contextual-markdown
+
+[![npm](https://img.shields.io/npm/v/contextual-markdown?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/contextual-markdown)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.10-339933?style=flat-square&logo=nodedotjs&logoColor=white)](./package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6?style=flat-square&logo=typescript&logoColor=white)](./src/index.ts)
+
+**Give Markdown context** — application-defined identity, structured annotations, and block-level semantic diffs for TypeScript.
+
+_Parse, transform, and stringify human- and LLM-readable prose through an application-level AST._
+
+</div>
+
+<br/>
+<div align="center">
+
+👀 [At a Glance](#-at-a-glance)&emsp;&emsp;•&emsp;&emsp;💡 [Core Concept](#-core-concept)&emsp;&emsp;•&emsp;&emsp;📋 [Supported Syntax](#-supported-syntax)&emsp;&emsp;•&emsp;&emsp;📖 [Usage](#-usage)&emsp;&emsp;•&emsp;&emsp;📚 [API Reference](#-api-reference)
+
+</div>
+<br/>
+
+---
+
+## 👀 At a Glance
+
+MDCX is Markdown with annotations. A `::` header line gives the block under it a namespace, a type, attributes and a stable reference. An inline construct such as `:notion:person[Alice]` does the same for a phrase. Everything else is plain Markdown.
+
+```mdcx
+---
+kind: notion
+type: page
+ref: roadmap
+---
+# Roadmap
+
+:: notion:callout {tone: info} #status
+  Shipping **v1** this week with :notion:person[Alice]{role: lead}#alice
+;; #status
+
+:: notion: {reviewed: true} #goals
+  - Stable references
+  - Semantic diffs
+;; #goals
+```
+
+- The front matter makes the whole document a `notion` `page` with the reference `roadmap`.
+- `:: notion:callout {tone: info} #status` declares a `callout` block in the `notion` namespace, with the attribute `tone: info` and the reference `status`. Its body is indented by two spaces, and `;; #status` closes it.
+- `:notion:person[Alice]{role: lead}#alice` is an inline construct. An inline reference stays attached to the construct with no space.
+- `:: notion: {reviewed: true} #goals` gives only a namespace, so it annotates the ordinary list beneath it rather than wrapping it in a new node.
+
+---
+
+## ⚡ Quick Start
+
+Requires Node.js 22.10 or later.
+
+```bash
+npm install contextual-markdown
+# or
+pnpm add contextual-markdown
+# or
+yarn add contextual-markdown
+```
+
+Each example reads the roadmap document above from `roadmap.mdcx`.
+
+### Find a node by its reference
+
+```ts
+import { readFileSync } from 'node:fs';
+import { parse } from 'contextual-markdown';
+
+const source = readFileSync('roadmap.mdcx', 'utf8');
+const doc = parse(source);
+
+doc.get('status'); // { type: 'callout', kind: 'notion', form: 'block', ref: 'status', attributes: { tone: 'info' }, ... }
+doc.get('alice')?.attributes; // { role: 'lead' }
+doc.get('goals')?.type; // 'list'
+```
+
+### Compare two versions
+
+```ts
+import { readFileSync } from 'node:fs';
+import { diff, parse } from 'contextual-markdown';
+
+const source = readFileSync('roadmap.mdcx', 'utf8');
+const before = parse(source);
+const after = parse(source.replace('{tone: info}', '{tone: warning}'));
+const { operations, summary } = diff(before, after);
+
+summary; // { inserts: 0, deletes: 0, updates: 1, moves: 0 }
+operations[0]?.identity; // ['notion', 'status']
+```
+
+The differ matches nodes by their references, so an edited or moved block is reported against the same identity. Parsing and stringifying never generate references.
+
+### Write it back
+
+```ts
+import { readFileSync } from 'node:fs';
+import { parse } from 'contextual-markdown';
+
+const doc = parse(readFileSync('roadmap.mdcx', 'utf8'));
+
+doc.stringify({
+  includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+}); // MDCX that parses back to the same document
+doc.stringify({ includes: [] }); // plain Markdown, with every annotation removed
+```
+
+A plain `doc.stringify()` leaves `type` out of `includes`. It keeps references and attributes but drops types such as `notion:callout`, so its output does not parse back to the same document.
+
+The plain Markdown output is:
+
+```markdown
+# Roadmap
+
+Shipping **v1** this week with Alice
+
+- Stable references
+- Semantic diffs
+```
+
+More examples follow under [Usage](#-usage) and in [the worked examples](EXAMPLE.md).
+
+> **Compatibility:** MDCX uses an **MDCX AST with an mdast-compatible Markdown foundation** and its own lexer, parser, stringifier, and differ. Native Markdown follows mdast structures. Application-classified nodes and documents require MDCX types and validation. The offline [CommonMark harness](spec/commonmark/conformance.spec.ts) targets version **0.31.2**, with all **652 official examples** and separate canonical round-trip tests for MDCX and CommonMark output. Run the report command below for results from the current source.
+
+---
+
+## ✨ Why MDCX?
+
+### 😩 The Problem
+
+Markdown describes readable content. Applications also need stable document-node identity, typed metadata, editable structure, and meaningful changes between snapshots.
+
+### 💡 The Solution
+
+MDCX adds explicit namespaces, construct classifications, references, and JSON-compatible attributes around a Markdown foundation. The processor implements syntax locally; YAML is its only runtime dependency.
+
+Ordinary headings, lists, links, code, and other Markdown nodes retain their standard shape. Applications can classify those shapes or introduce named block and inline constructs. All processing uses the same semantic tree.
+
+---
+
+## 🚀 Key Features
+
+| Feature                       | What it provides                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| **Markdown foundation**       | Standard mdast fields and recursive phrasing, including linked images            |
+| **Application structure**     | Namespace `kind`, classification `type`, and explicit application `form`         |
+| **Typed attributes**          | Bounded YAML 1.2 Core mappings containing JSON-compatible values                 |
+| **Stable identity**           | Optional `(kind ?? 'common', ref)` identity across edits and moves               |
+| **Native syntax processing**  | Container, fence, bracket, delimiter, and mapping states with original positions |
+| **Canonical output**          | Resolved selectors, collision-safe delimiters, and configurable optional closers |
+| **Semantic differencing**     | Insert, delete, update, and move operations with snapshot-specific paths         |
+| **Validated transformations** | Bottom-up `onNode` hooks with validation before and after transformation         |
+
+---
+
+## 💡 Core Concept
+
+### One semantic tree
+
+`type` classifies a construct; `kind` is its namespace. Omitted `kind` means `common`. Native Markdown has no `form`; application nodes require `document`, `block`, or `inline`.
+
+```ts
+import type { MdcxRoot } from 'contextual-markdown';
+
+const document: MdcxRoot<'notion'> = {
+  type: 'page',
+  kind: 'notion',
+  form: 'document',
+  ref: 'page-1',
+  children: [
+    {
+      type: 'heading',
+      depth: 2,
+      children: [{ type: 'text', value: 'Introduction' }],
+    },
+    {
+      type: 'callout',
+      kind: 'notion',
+      form: 'block',
+      attributes: { tone: 'info' },
+      children: [
+        {
+          type: 'paragraph',
+          children: [{ type: 'text', value: 'Remember this.' }],
+        },
+      ],
+    },
+  ],
+};
+```
+
+A heading contains phrasing through `children`; a block container contains flow nodes such as paragraphs. Literals use `value`. Images use textual `alt`. Structural traversal visits only `children`; `attributes.children` is ordinary JSON data.
+
+A Markdown-shaped application heading retains `depth` and phrasing children. A named application construct may also be called `heading`; its full shape determines whether native heading semantics apply. Check that `kind` is absent or `common` before reading native-only fields.
+
+### Identity
+
+A `ref` identifies one document-node occurrence within its namespace. It is optional, case-sensitive, and never synthesized. Duplicate `(kind, ref)` declarations are rejected across the complete document, including inline descendants and the root. Changing classification or form keeps identity; changing namespace changes identity. `doc.get(ref, kind?)` looks a node up by this identity.
+
+### Annotation syntax
+
+Selectors are namespace-first: `kind:type`.
+
+```mdcx
+:: notion:callout {tone: info} #intro
+  Read :notion:status[Ready]{ok: true}#readiness.
+;; #intro
+```
+
+Named blocks own exactly two spaces of body indentation. Dedent or EOF ends their body; an aligned `;;` is optional. Its optional reference asserts the local owner and cannot assign identity or find a matching ancestor.
+
+Namespace-only annotations infer a complete Markdown target directly:
+
+```mdcx
+:: notion: {reviewed: true} #heading
+  ## Introduction
+;; #heading
+```
+
+One-line annotations require their terminating delimiter:
+
+```mdcx
+:: notion: #heading ## Introduction ;;
+```
+
+HTML accepts block annotations only. Its MDCX contextual namespace default is `html`:
+
+```mdcx
+:: html:html #styles
+  <style>
+  body { color: red }
+;; #styles
+```
+
+The aligned closer bounds the annotation even though `<style>` is unclosed. It is excluded from the HTML `value`. An indented `;;` within the body remains literal HTML. See [HTML boundaries](SYNTAX.md#html-blocks) for the unindented input form and examples.
+
+---
+
+## 📋 Supported Syntax
+
+| Content                 | Canonical shape                                                              |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| Paragraphs and headings | `paragraph.children`; `heading.depth` and phrasing `children`                |
+| Quotes and lists        | `blockquote`; `list` → `listItem`, including multiple child blocks           |
+| Formatting              | Recursive `emphasis`, `strong`, and GFM `delete`                             |
+| Code                    | Literal `inlineCode.value`; `code.value`, `lang`, and `meta`                 |
+| Links and images        | `link` with phrasing children; `image` with textual `alt`                    |
+| References              | `linkReference`, `imageReference`, and `definition` association fields       |
+| Breaks and HTML         | `break`, `thematicBreak`, literal `html`                                     |
+| GFM task items          | `listItem.checked`, distinct from an ordinary list item                      |
+| GFM tables              | `table.children` → `tableRow.children` → `tableCell.children`; `table.align` |
+| Display math            | Whole-line `$$value$$` → literal `math.value`                                |
+| Application constructs  | Namespace `kind`, classification `type`, explicit `form`, attributes, refs   |
+| Document metadata       | Front matter mapped directly to root fields and attributes                   |
+
+`__text__` is strong emphasis. Underline can be a named inline construct such as `:underline[text]`. Application layouts, columns, rich captions, and nonstandard tables use explicit application constructs.
+
+The `commonmark` profile disables MDCX and supported extension syntax. Its writer rejects trees that require application metadata, GFM features, or math. The [syntax reference](SYNTAX.md) documents grammar boundaries; the [architecture guide](ARCHITECTURE.md) documents structural compatibility and representability limits.
+
+---
+
+## 📐 Architecture
+
+Original-source scanning feeds container and inline recognition, then AST construction and semantic validation. Stringification and differencing consume that same tree. Shared recognition supports read-only syntax projections without creating a second canonical AST.
+
+See [Architecture Guide](ARCHITECTURE.md) for ownership, source positions, normalization, pinned structural specifications, and verification.
+
+---
+
+## 📖 Usage
+
+### Example: Resolve application namespaces
+
+```ts
+import { parse } from 'contextual-markdown';
+
+const ast = parse(':: callout\n  Remember this.', {
+  defaultNodeKind: 'notion',
+  resolveNodeKind: ({ type, attributes }) => {
+    if (type === 'issue' && attributes.provider === 'github') return 'github';
+    return undefined;
+  },
+});
+```
+
+Resolution is explicit selector → resolver → configured default → contextual fallback. Fallback is `common` for inferred Markdown, `custom` for named constructs, and `html` for raw block HTML in MDCX. Ordinary block and structural nodes participate; unannotated phrasing stays native. Resolver input includes `type`, `form`, `ref`, deeply read-only attributes, and `defaultNodeKind`.
+
+An explicit selector bypasses the resolver. Invalid defaults/results and resolver exceptions fail with diagnostics. Document and parent namespaces never supply child defaults. Canonical output writes resolved namespaces, including `common`, so another parser configuration cannot silently reclassify the output.
+
+### Example: Document metadata and transformation
+
+```ts
+import { parse } from 'contextual-markdown';
+
+const doc = parse('---\nkind: notion\ntype: page\nref: page-1\n---\n# Draft', {
+  document: { attributes: { owner: 'editor' } },
+  onNode: (node) => {
+    if (
+      node.kind === undefined &&
+      node.type === 'text' &&
+      node.value === 'Draft'
+    ) {
+      return { ...node, value: 'Published' };
+    }
+    return undefined;
+  },
+});
+```
+
+Front-matter `kind`, `type`, and `ref` map to root fields; other keys become attributes. Application roots receive `form: 'document'`. `document` options fill missing fields; explicit source values win, with per-key attribute precedence.
+
+`onNode` runs bottom-up after source validation: `undefined` retains, `null` removes, and a node replaces the current node. The transformed tree must still satisfy containment, identity, and resource limits.
+
+### Example: Canonical output and semantic comparison
+
+```ts
+import { parse } from 'contextual-markdown';
+
+const doc = parse(':: note #reminder\n  **Review** the changes.');
+const includes = [
+  'meta',
+  'type',
+  'reference',
+  'attributes',
+  'closing',
+] as const;
+const canonical = doc.stringify({ includes: [...includes] }); // auto closers by default
+const withoutOptionalClosers = doc.stringify({
+  includes: [...includes],
+  closingMarkers: 'none',
+});
+const sameSemantics = doc.diff(parse(canonical)).operations.length === 0;
+```
+
+`auto` is the default and omits closers for single-child blocks. `all` requests every optional closer and `none` omits them; the inclusion list must contain `closing` for optional closers to appear. Source spelling may canonicalize. The example explicitly includes `type` to preserve the named block classification.
+
+### Example: Validate a document against a schema
+
+```ts
+import { parse, ValidationError } from 'contextual-markdown';
+import { z } from 'zod'; // or any Standard Schema validator
+
+const source =
+  '---\nkind: acme\ntype: page\nref: home\ntitle: Home\n---\n:: acme:card {tone: info}\n  Hello';
+
+try {
+  const page = parse(source).validate({
+    root: 'acme:page',
+    nodes: {
+      'acme:page': {
+        ref: true,
+        attributes: { title: z.string() },
+        children: [{ node: 'acme:card', min: 1 }],
+      },
+      'acme:card': { attributes: { tone: z.enum(['info', 'warn']) } },
+    },
+  });
+  const root = page.json(); // root.attributes.title: string; root.children: acme cards
+} catch (error) {
+  if (error instanceof ValidationError) console.log(error.issues);
+}
+```
+
+`validate` throws `ValidationError` listing every issue, or returns the same document typed with the shape the schema proves for its root.
+
+See [worked examples](EXAMPLE.md) for recursive inline content, HTML, tables, and diff paths.
+
+---
+
+## 📚 API Reference
+
+### Processing
+
+| Export                     | Contract                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| `parse(source, options?)`  | Build and validate a complete document; returns an immutable `Mdcx`            |
+| `stringify(doc, options?)` | Serialize an `Mdcx` or a plain validated, representable tree deterministically |
+| `diff(source, target)`     | Compare `Mdcx` or plain snapshots without mutating them or generating refs     |
+
+`ParseOptions<A>` contains `profile`, `mode`, `onDiagnostic`, `defaultNodeKind`, `resolveNodeKind`, `document`, `onNode`, and `adapters`. Strict mode is the default. Recovery requires an `onDiagnostic` callback and reports authorized repairs; it does not make invalid structure an unqualified successful parse.
+
+`StringifyOptions` contains `profile`, `closingMarkers`, `includes`, and `adapters`.
+
+```ts
+includes?: Array<'meta' | 'type' | 'reference' | 'attributes' | 'closing'>
+```
+
+The default is `['meta', 'reference', 'attributes', 'closing']`. `meta` controls the whole document front matter, including root classification, reference, and attributes; `type` controls block/inline kind and type selectors; `reference` controls occurrence references; `attributes` controls nonredundant attributes; `closing` permits optional closing markers. `includes: []` emits Markdown without front matter or annotations. Excluded classifications are never silently reintroduced: include `type` when the body and registered recognizers cannot recover the required classification. Serialization uses the same recursive writer for every selection.
+
+### Custom block adapters
+
+`Adapter<Node>` exports an optional paired `custom.parse(body, context)` and `custom.stringify(node, context)` contract. Register the same `AdapterRegistry` through the `adapters` option of `parse` and `stringify`. Registry keys select semantic block types; an adapter’s optional `kind` restricts namespace dispatch. Explicitly typed blocks select their registration; untyped block content tries recognizers in registry order. Returning `null` on an untyped nonmatch tries the next adapter, then default package handling. Put specific recognizers before generic fallbacks.
+
+Hooks own block bodies. MDCX owns annotation openers and closers, identity, nesting, validation, and annotation omission. Hooks must not emit their own enclosing delimiters. They return native MDCX nodes and use the existing recursive parser and writer; no second AST or renderer is involved.
+
+`ParseAdapterContext` supplies `type`, `kind`, `ref`, immutable `attributes`, `parseBlocks`, `parseInline`, and `defaultParse`. `StringifyAdapterContext` supplies `stringifyBlock`, `stringifyBlocks`, `stringifyInline`, and `defaultStringify`. Recursive helpers inherit registration and options. Default helpers bypass the current hook at the current body while preserving descendant hooks. Use these helpers for Markdown content so links, escaping, rich text, and literal code retain package behavior. Helpers retain original source coordinates when given the unchanged block body. Nodes parsed from a transformed fragment omit source ranges because those positions cannot be mapped reliably to the original document.
+
+`includes` applies centrally to custom and default output through the same writer. Custom inference uses the existing hook pair; no separate inference API is required. A recognizer should return `null` unless the complete body matches its signature. Custom adapters do not change the strict CommonMark profile. The `onNode` option remains a separate semantic transformation hook after source construction; it is not a body recognizer.
+
+### Document object
+
+`parse()` returns an `Mdcx<A>`: an immutable wrapper around one validated, deeply frozen tree. The tree is never exposed directly.
+
+| Member                    | Contract                                                                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `new Mdcx(tree)`          | Validate a plain tree and keep a detached, frozen copy                                                                     |
+| `Mdcx.fromJson(value)`    | Validate an unknown JSON value (such as `JSON.parse` output) and wrap it                                                   |
+| `doc.json()`              | Return a detached, mutable plain-object copy of the tree (`MdcxRoot<A>`)                                                   |
+| `doc.toJSON()`            | Same as `json()`, so `JSON.stringify(doc)` emits the tree                                                                  |
+| `doc.get(ref, kind?)`     | Return a frozen read-only view of the root, block, or inline node with that `ref`, or `undefined`                          |
+| `doc.stringify(options?)` | Same as `stringify(doc, options)`; `String(doc)` uses the default options                                                  |
+| `doc.diff(target)`        | Same as `diff(doc, target)`                                                                                                |
+| `doc.validate(schema)`    | Check the tree against a content-model schema; throws `ValidationError`, or returns the same document with a narrower type |
+
+`get(ref)` without a `kind` searches every namespace and throws a `RangeError` when more than one namespace uses that `ref`; pass `kind` (`'common'` for native nodes) to choose one. Edit a document by changing the `json()` copy and wrapping it again with `new Mdcx(edited)`.
+
+### Types and diagnostics
+
+Public types include native Markdown interfaces, `JsonValue`, `Attributes`, immutable attribute types, `SourcePosition`, `SourceRange`, `MdcxNode<A>`, `MdcxRoot<A>`, `MdcxFlowContent<A>`, `MdcxPhrasingContent<A>`, application shapes/roots/custom forms, namespace types, and `NodePath`. Recursive namespace literals propagate through trees; parsed open namespaces carry runtime validation. See [AST declarations](src/types/ast.ts) for the complete type surface.
+
+`Diff` exposes `sourceAst`, `targetAst`, `operations`, and `summary`. Operations are `insert`, `delete`, `update`, or `move`, with `targetPath`, `sourcePath`, or both, and optional persistent `identity`. Paths alternate `children` and numeric indexes. They refer to immutable input snapshots, not successive steps of an in-place patch. See [diff declarations](src/types/diff.ts).
+
+`ParseError`, `ParseErrorCode`, `ParseDiagnostic`, `StringifyError`, and `ValidationError` (with `ValidationErrorCode` and `ValidationIssue`) expose intentional processing failures. Schema types (`MdcxSchema`, `NodeRule`, `NodeSelector`, `ChildPattern`, `StandardSchemaV1`, `ValidatedRoot`) are documented in [Schema validation](ARCHITECTURE.md#schema-validation). Parse errors include an original source position where available; recovery diagnostics and nodes include source ranges. Positions use UTF-16 offsets and one-based lines and columns. Ranges are end-exclusive. Attributes and front matter have UTF-8 byte limits.
+
+### Verification
+
+```bash
+pnpm test
+pnpm test:commonmark:report
+pnpm test:coverage
+pnpm typecheck
+pnpm lint
+pnpm build
+```
+
+The CommonMark report is generated from executed tests in `.cache/commonmark`. Fixture provenance and licenses are vendored under `spec/commonmark`. The behavior registry distinguishes executable evidence from obligations still needing coverage; the official rendered examples alone do not prove semantic round trips or application contracts.
+
+---
+
+## 📦 Related Packages
+
+- [`yaml`](https://github.com/eemeli/yaml): YAML 1.2 parsing for the restricted annotation and front-matter profiles. No Markdown processing package is used at runtime or as a test parser oracle.
+
+---
