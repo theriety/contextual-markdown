@@ -1,0 +1,52 @@
+{
+  "name": "contextual-markdown",
+  "version": "0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theriety/contextual-markdown.git"
+  },
+  "type": "module",
+  "imports": {
+    "#tree": "./src/tree/index.ts",
+    "#types": "./src/types/index.ts",
+    "#*": "./src/*.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "scripts": {
+    "build": "run build",
+    "lint": "run lint --",
+    "prepare": "run prepare",
+    "prepublishOnly": "run prepublishOnly",
+    "test": "run test --",
+    "test:coverage": "run test:coverage --",
+    "test:watch": "run test:watch --",
+    "typecheck": "run typecheck --"
+  },
+  "devDependencies": {
+    "@presetter/preset-esm": "^10.0.0",
+    "@presetter/preset-strict": "^10.0.0",
+    "@types/node": "^26.6.0",
+    "@vitest/coverage-v8": "^5.1.0",
+    "presetter": "^10.0.0",
+    "typescript": "^6.0.0",
+    "vitest": "^5.1.0"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22.10"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": "./lib/index.js"
+    },
+    "imports": {
+      "#tree": "./lib/tree/index.js",
+      "#types": "./lib/types/index.js",
+      "#*": "./lib/*.js"
+    }
+  }
+}

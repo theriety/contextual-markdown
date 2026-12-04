@@ -1,0 +1,21 @@
+name: Quality
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  # a full run on main checks each merge and saves the tool cache that pull requests restore
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # the conflict gate reads pull requests
+  pull-requests: read
+
+jobs:
+  quality:
+    uses: alvis/presetter/.github/workflows/quality.yaml@v10.0.0
+    with:
+      cache-paths: |
+        .eslintcache
