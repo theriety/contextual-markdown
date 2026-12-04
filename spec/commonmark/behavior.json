@@ -1,0 +1,218 @@
+[
+  {
+    "id": "C01",
+    "name": "line endings",
+    "markdown": "a\nb\n",
+    "html": "<p>a\nb</p>\n"
+  },
+  {
+    "id": "C02",
+    "name": "NUL and Unicode",
+    "markdown": "a\u0000b 😀漢字",
+    "html": "<p>a�b 😀漢字</p>\n"
+  },
+  {
+    "id": "C03",
+    "name": "tabs",
+    "markdown": "\tcode\n",
+    "html": "<pre><code>code\n</code></pre>\n"
+  },
+  {
+    "id": "C04",
+    "name": "leading indentation",
+    "markdown": "   # H\n",
+    "html": "<h1>H</h1>\n"
+  },
+  {
+    "id": "C05",
+    "name": "blank lines",
+    "markdown": "one\n \t \ntwo\n",
+    "html": "<p>one</p>\n<p>two</p>\n"
+  },
+  {
+    "id": "C06",
+    "name": "paragraph continuation",
+    "markdown": "First\nsecond\n",
+    "html": "<p>First\nsecond</p>\n"
+  },
+  {
+    "id": "C07",
+    "name": "breaks",
+    "markdown": "a  \nb\n",
+    "html": "<p>a<br />\nb</p>\n"
+  },
+  {
+    "id": "C08",
+    "name": "ATX headings",
+    "markdown": "###### H ##\n",
+    "html": "<h6>H</h6>\n"
+  },
+  {
+    "id": "C09",
+    "name": "setext headings",
+    "markdown": "Title\n=====\n",
+    "html": "<h1>Title</h1>\n"
+  },
+  {
+    "id": "C10",
+    "name": "thematic break",
+    "markdown": "_ _ _\n",
+    "html": "<hr />\n"
+  },
+  {
+    "id": "C11",
+    "name": "indented code",
+    "markdown": "    one\n    two\n",
+    "html": "<pre><code>one\ntwo\n</code></pre>\n"
+  },
+  {
+    "id": "C12",
+    "name": "fence grammar",
+    "markdown": "~~~~js\nx\n~~~~\n",
+    "html": "<pre><code class=\"language-js\">x\n</code></pre>\n"
+  },
+  {
+    "id": "C13",
+    "name": "code blank lines",
+    "markdown": "```\n\nx\n\n```\n",
+    "html": "<pre><code>\nx\n\n</code></pre>\n"
+  },
+  {
+    "id": "C14",
+    "name": "list markers",
+    "markdown": "+ a\n+ b\n",
+    "html": "<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n"
+  },
+  {
+    "id": "C15",
+    "name": "list start",
+    "markdown": "3. a\n4. b\n",
+    "html": "<ol start=\"3\">\n<li>a</li>\n<li>b</li>\n</ol>\n"
+  },
+  {
+    "id": "C16",
+    "name": "multi-block item",
+    "markdown": "- first\n\n  second\n",
+    "html": "<ul>\n<li>\n<p>first</p>\n<p>second</p>\n</li>\n</ul>\n"
+  },
+  {
+    "id": "C17",
+    "name": "ordered interruption",
+    "markdown": "p\n2. item\n",
+    "html": "<p>p\n2. item</p>\n"
+  },
+  {
+    "id": "C18",
+    "name": "quote grouping",
+    "markdown": "> a\n> b\n",
+    "html": "<blockquote>\n<p>a\nb</p>\n</blockquote>\n"
+  },
+  {
+    "id": "C19",
+    "name": "HTML block",
+    "markdown": "<div>\n*x*\n</div>\n",
+    "html": "<div>\n*x*\n</div>\n"
+  },
+  {
+    "id": "C20",
+    "name": "escapes",
+    "markdown": "\\*literal\\*",
+    "html": "<p>*literal*</p>\n"
+  },
+  {
+    "id": "C21",
+    "name": "entities",
+    "markdown": "&amp; &#x1F600;",
+    "html": "<p>&amp; 😀</p>\n"
+  },
+  {
+    "id": "C22",
+    "name": "strong underscores",
+    "markdown": "__bold__",
+    "html": "<p><strong>bold</strong></p>\n"
+  },
+  {
+    "id": "C23",
+    "name": "intraword underscore",
+    "markdown": "foo_bar_baz",
+    "html": "<p>foo_bar_baz</p>\n"
+  },
+  {
+    "id": "C24",
+    "name": "nested formatting",
+    "markdown": "**a *b* c**",
+    "html": "<p><strong>a <em>b</em> c</strong></p>\n"
+  },
+  {
+    "id": "C25",
+    "name": "multiline emphasis",
+    "markdown": "*a\nb*",
+    "html": "<p><em>a\nb</em></p>\n"
+  },
+  {
+    "id": "C26",
+    "name": "code spans",
+    "markdown": "`` a`b ``",
+    "html": "<p><code>a`b</code></p>\n"
+  },
+  {
+    "id": "C27",
+    "name": "balanced link",
+    "markdown": "[x](a(b)c \"T\")",
+    "html": "<p><a href=\"a(b)c\" title=\"T\">x</a></p>\n"
+  },
+  {
+    "id": "C28",
+    "name": "reference link",
+    "markdown": "[x][ID]\n\n[id]: /u \"T\"\n",
+    "html": "<p><a href=\"/u\" title=\"T\">x</a></p>\n"
+  },
+  {
+    "id": "C29",
+    "name": "linked image",
+    "markdown": "[![alt](/i \"I\")](/p)",
+    "html": "<p><a href=\"/p\"><img src=\"/i\" alt=\"alt\" title=\"I\" /></a></p>\n"
+  },
+  {
+    "id": "C30",
+    "name": "autolinks",
+    "markdown": "<https://example.com> <a@example.com>",
+    "html": "<p><a href=\"https://example.com\">https://example.com</a> <a href=\"mailto:a@example.com\">a@example.com</a></p>\n"
+  },
+  {
+    "id": "C31",
+    "name": "inline HTML",
+    "markdown": "a <span>x</span> b",
+    "html": "<p>a <span>x</span> b</p>\n"
+  },
+  {
+    "id": "C32",
+    "name": "extension isolation",
+    "markdown": "[x]{{ broken",
+    "html": "<p>[x]{{ broken</p>\n"
+  },
+  {
+    "id": "C01",
+    "name": "CRLF paragraph continuation",
+    "markdown": "a\r\nb\r\n",
+    "html": "<p>a\nb</p>\n"
+  },
+  {
+    "id": "C01",
+    "name": "CR paragraph continuation",
+    "markdown": "a\rb\r",
+    "html": "<p>a\nb</p>\n"
+  },
+  {
+    "id": "C01",
+    "name": "EOF without final newline",
+    "markdown": "a",
+    "html": "<p>a</p>\n"
+  },
+  {
+    "id": "C03",
+    "name": "literal tab within paragraph",
+    "markdown": "a\tb\n",
+    "html": "<p>a\tb</p>\n"
+  }
+]

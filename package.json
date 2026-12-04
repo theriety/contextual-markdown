@@ -22,9 +22,14 @@
     "prepare": "run prepare",
     "prepublishOnly": "run prepublishOnly",
     "test": "run test --",
+    "test:commonmark": "pnpm test spec/commonmark",
+    "test:commonmark:report": "pnpm test --reporter=default --reporter=./spec/commonmark/reporter.ts",
     "test:coverage": "run test:coverage --",
     "test:watch": "run test:watch --",
     "typecheck": "run typecheck --"
+  },
+  "dependencies": {
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
     "@presetter/preset-esm": "^10.0.0",

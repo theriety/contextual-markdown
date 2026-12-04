@@ -1,6 +1,20 @@
+export { Mdcx } from '#mdcx';
+
+export { parse } from '#parse';
+
 export { ParseError } from '#parser/errors';
 
 export type { ParseErrorCode } from '#parser/errors';
+
+export type {
+  GrammarProfile,
+  ParseMode,
+  ParseDiagnostic,
+  NodeKindResolutionContext,
+  DocumentOptions,
+  BaseParseOptions,
+  ParseOptions,
+} from '#parser/types';
 
 export type { NodePath } from '#tree';
 
