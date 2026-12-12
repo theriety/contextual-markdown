@@ -4,6 +4,9 @@ import { validateTree } from './validation';
 
 import type { JsonValue, MdcxNode, MdcxRoot } from '#types';
 
+/** version of the projection below; bump it on any change to `normalizeNode` output so stored hashes are detectably stale */
+export const CANONICAL_VERSION = 'c1';
+
 const NULL_FIELDS = new Set([
   'title',
   'label',
@@ -73,6 +76,9 @@ function shouldOmitField(key: string, value: JsonValue): boolean {
   return (
     (key === 'kind' && value === 'common') ||
     (NULL_FIELDS.has(key) && value === null) ||
+    (key === 'align' &&
+      Array.isArray(value) &&
+      value.every((item) => item === null)) ||
     (FALSE_FIELDS.has(key) && (value === null || value === false)) ||
     (key === 'attributes' &&
       typeof value === 'object' &&

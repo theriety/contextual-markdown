@@ -378,12 +378,15 @@ See [worked examples](EXAMPLE.md) for recursive inline content, HTML, tables, an
 
 ### Processing
 
-| Export                     | Contract                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------ |
-| `parse(source, options?)`  | Build and validate a complete document; returns an immutable `Mdcx`            |
-| `stringify(doc, options?)` | Serialize an `Mdcx` or a plain validated, representable tree deterministically |
-| `diff(source, target)`     | Compare `Mdcx` or plain snapshots without mutating them or generating refs     |
-| `select(doc, query)`       | Pick nodes from an `Mdcx` or plain tree by node-level criteria; see below      |
+| Export                     | Contract                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| `parse(source, options?)`  | Build and validate a complete document; returns an immutable `Mdcx`                    |
+| `stringify(doc, options?)` | Serialize an `Mdcx` or a plain validated, representable tree deterministically         |
+| `diff(source, target)`     | Compare `Mdcx` or plain snapshots without mutating them or generating refs             |
+| `select(doc, query)`       | Pick nodes from an `Mdcx` or plain tree by node-level criteria; see below              |
+| `hash(input)`              | Hash one document, block, or inline node's canonical content as `mdcx-c1:sha256:<hex>` |
+
+`hash(input)` accepts an `Mdcx`, a plain tree, or a node read with `doc.get(ref)`. It digests the same semantic projection `diff` compares, so the result ignores source positions, formatting that `stringify` normalizes, attribute key order, and the node's place in its parent; it changes when the node's type, namespace, reference, attributes, text, or children change. The `mdcx-c1` prefix names the normalizer version: a value with another prefix was produced by a different canonical form and must not be compared. It throws `ParseError` (`MDCX_AST_INVALID`) for a value that is not a valid node.
 
 `ParseOptions<A>` contains `profile`, `mode`, `onDiagnostic`, `defaultNodeKind`, `resolveNodeKind`, `document`, `onNode`, and `adapters`. Strict mode is the default. Recovery requires an `onDiagnostic` callback and reports authorized repairs; it does not make invalid structure an unqualified successful parse.
 
