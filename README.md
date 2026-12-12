@@ -378,13 +378,14 @@ See [worked examples](EXAMPLE.md) for recursive inline content, HTML, tables, an
 
 ### Processing
 
-| Export                     | Contract                                                                               |
-| -------------------------- | -------------------------------------------------------------------------------------- |
-| `parse(source, options?)`  | Build and validate a complete document; returns an immutable `Mdcx`                    |
-| `stringify(doc, options?)` | Serialize an `Mdcx` or a plain validated, representable tree deterministically         |
-| `diff(source, target)`     | Compare `Mdcx` or plain snapshots without mutating them or generating refs             |
-| `select(doc, query)`       | Pick nodes from an `Mdcx` or plain tree by node-level criteria; see below              |
-| `hash(input)`              | Hash one document, block, or inline node's canonical content as `mdcx-c1:sha256:<hex>` |
+| Export                           | Contract                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| `parse(source, options?)`        | Build and validate a complete document; returns an immutable `Mdcx`                    |
+| `stringify(doc, options?)`       | Serialize an `Mdcx` or a plain validated, representable tree deterministically         |
+| `diff(source, target)`           | Compare `Mdcx` or plain snapshots without mutating them or generating refs             |
+| `select(doc, query)`             | Pick nodes from an `Mdcx` or plain tree by node-level criteria; see below              |
+| `patch(source, edits, options?)` | Edit MDCX source by node, keeping every byte outside the edited spans; see below       |
+| `hash(input)`                    | Hash one document, block, or inline node's canonical content as `mdcx-c1:sha256:<hex>` |
 
 `hash(input)` accepts an `Mdcx`, a plain tree, or a node read with `doc.get(ref)`. It digests the same semantic projection `diff` compares, so the result ignores source positions, formatting that `stringify` normalizes, attribute key order, and the node's place in its parent; it changes when the node's type, namespace, reference, attributes, text, or children change. The `mdcx-c1` prefix names the normalizer version: a value with another prefix was produced by a different canonical form and must not be compared. It throws `ParseError` (`MDCX_AST_INVALID`) for a value that is not a valid node.
 
@@ -435,6 +436,41 @@ select(doc, { span: { from: 'event-1', to: 'event-9' } });
 
 `doc.select(query)` is the same as `select(doc, query)`.
 
+### Patching source
+
+`patch(source, edits, options?)` applies a batch of edits to MDCX source and returns `{ source, document }`. Unlike `stringify`, it rewrites only the spans the edits name: comments, quoting, spacing, and every other byte stay as written. Edits name their target by a `NodeMatch` from `select` or by a `NodeQuery`; a query must name one contiguous run of siblings.
+
+| Edit                                                     | Effect                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ action: 'replace', target, content }`                 | Replace the target nodes with `content`                                                                                                                                                                                                                                                                                                                               |
+| `{ action: 'remove', target }`                           | Remove the target nodes with the blank lines that separated them, or an inline node with the spaces it leaves at an edge and its whole line when nothing else is on it; removing every item of a list removes the list, removing a list item's first block moves the next block onto the marker's line, and removing a blockquote's only block leaves a bare `>` line |
+| `{ action: 'insert', target, position, content }`        | Insert `content` `before` or `after` the target, or as its `first` or `last` child                                                                                                                                                                                                                                                                                    |
+| `{ action: 'setAttribute', target, key, value }`         | Set one attribute in place, adding an annotation when the node has none                                                                                                                                                                                                                                                                                               |
+| `{ action: 'deleteAttribute', target, key }`             | Delete one attribute; an emptied mapping is dropped when the annotation keeps a selector or reference, and stays as `{}` otherwise                                                                                                                                                                                                                                    |
+| `{ action: 'replaceText', target, search, replacement }` | Replace the one occurrence of `search` in the target's content, never in its annotation or a code block's fences and info string                                                                                                                                                                                                                                      |
+
+`content` is MDCX source text, a node, or a nonempty array of nodes; blank text and an empty array throw `TypeError`. Nodes are written in the plain form of their place: a list item takes the marker of its neighbour and the blank line between its neighbours, a list or emphasis written beside one with the same bullet or delimiter takes another (`+`, `)` or `_`) so the two stay apart, a row or cell keeps the table's pipes, and every inserted line, including each new line of a `replaceText` replacement, keeps the blockquote markers and indentation of its place. Every edit is planned against the original source, and the splices are applied from the end of the source backwards. Removals of one parent's children that touch, that only spaces on one line separate, or that are alone on consecutive lines are removed as one run. Content inserted beside a removed inline node takes its place between the spaces it had; a block inserted after the paragraph, item or blockquote a removed line ends keeps its place; and a `replaceText` over the spaces a removal takes keeps the removal from taking them, losing its own spaces towards the removal only at a line's edge. Source text content is written as given. The patched source is parsed again and checked against the edits by position: each parent an edit changes must hold its kept children in order, each unchanged unless edited within, with inserted nodes equal to the content, source text forming exactly one block (or any inline run), inline text reading as before with only the inserted text added, and each edited node keeping its type with the requested attributes. `options` takes the strict `parse` options and an optional `schema` the result must satisfy.
+
+```ts
+const [card] = select(parse(source), { ref: 'card-a' });
+
+patch(source, [
+  { action: 'setAttribute', target: card, key: 'status', value: 'done' },
+  { action: 'remove', target: { ref: 'card-b' } },
+]);
+```
+
+A match carries the node it matched: if the source changed since `select`, the edit throws `stale` instead of editing another node. A malformed edit throws `TypeError`. An attribute value must be JSON: finite numbers with safe integers, strings, booleans, `null`, arrays, and plain objects. A refused edit throws `PatchError`, with `edit` set to the position of the failing edit when one edit is at fault:
+
+| `code`           | Meaning                                                                                                                                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stale`          | A `select` match no longer names the node it matched                                                                                                                                                                                                                                                                             |
+| `overlap`        | Two edits touch overlapping source, or insert at one offset; removing a node and a node inside it overlaps                                                                                                                                                                                                                       |
+| `no-match`       | A target query or searched text matches nothing                                                                                                                                                                                                                                                                                  |
+| `ambiguous`      | A target or edit names more than one place where it needs one, including one attribute changed or node removed twice                                                                                                                                                                                                             |
+| `unsupported`    | The edit cannot be written in place, such as removing a table's header row or cell, editing a cell GFM added to pad a short row, removing the only node of inline content, or annotating an indented code block; content `stringify` cannot write is refused this way too                                                        |
+| `invalid-result` | The patched source parses to something other than the requested edits, such as a `replaceText` line break in an ATX heading or a table cell, a removal of the spaces that kept two emphases or code spans apart, source text that joins its neighbour, or an emptied list item whose bare marker reads as part of the line above |
+
 ### Custom block adapters
 
 `Adapter<Node>` exports an optional paired `custom.parse(body, context)` and `custom.stringify(node, context)` contract. Register the same `AdapterRegistry` through the `adapters` option of `parse` and `stringify`. Registry keys select semantic block types; an adapter’s optional `kind` restricts namespace dispatch. Explicitly typed blocks select their registration; untyped block content tries recognizers in registry order. Returning `null` on an untyped nonmatch tries the next adapter, then default package handling. Put specific recognizers before generic fallbacks.
@@ -469,7 +505,7 @@ Public types include native Markdown interfaces, `JsonValue`, `Attributes`, immu
 
 `Diff` exposes `sourceAst`, `targetAst`, `operations`, and `summary`. Operations are `insert`, `delete`, `update`, or `move`, with `targetPath`, `sourcePath`, or both, and optional persistent `identity`. Paths alternate `children` and numeric indexes. They refer to immutable input snapshots, not successive steps of an in-place patch. See [diff declarations](src/types/diff.ts).
 
-`ParseError`, `ParseErrorCode`, `ParseDiagnostic`, `StringifyError`, and `ValidationError` (with `ValidationErrorCode` and `ValidationIssue`) expose intentional processing failures. Schema types (`MdcxSchema`, `NodeRule`, `NodeSelector`, `ChildPattern`, `StandardSchemaV1`, `ValidatedRoot`) are documented in [Schema validation](ARCHITECTURE.md#schema-validation). Parse errors include an original source position where available; recovery diagnostics and nodes include source ranges. Positions use UTF-16 offsets and one-based lines and columns. Ranges are end-exclusive. Attributes and front matter have UTF-8 byte limits.
+`ParseError`, `ParseErrorCode`, `ParseDiagnostic`, `PatchError`, `PatchErrorCode`, `StringifyError`, and `ValidationError` (with `ValidationErrorCode` and `ValidationIssue`) expose intentional processing failures. Schema types (`MdcxSchema`, `NodeRule`, `NodeSelector`, `ChildPattern`, `StandardSchemaV1`, `ValidatedRoot`) are documented in [Schema validation](ARCHITECTURE.md#schema-validation). Parse errors include an original source position where available; recovery diagnostics and nodes include source ranges. Positions use UTF-16 offsets and one-based lines and columns. Ranges are end-exclusive. Attributes and front matter have UTF-8 byte limits.
 
 ### Verification
 

@@ -11,24 +11,29 @@ import {
 
 import { applyAdapters } from './adapters';
 import { ParseError } from './errors';
+import { recordExtents } from './extents';
 import { parseInline } from './inline';
 
 import type { BlockEvent, SourceContext } from '#lexer/types';
 
-import type { Attributes, MdcxNode, MdcxRoot } from '#types';
+import type { Attributes, MdcxNode, MdcxRoot, SourceRange } from '#types';
 
 /**
  * builds the single semantic tree from resolved syntax events
  * @param events resolved document block syntax
  * @param context shared parsing and source context
- * @param metadata document semantic selectors and attributes
+ * @param frontMatter document metadata read from front matter
+ * @param frontMatter.attributes document semantic selectors and attributes
+ * @param frontMatter.range extent of the front-matter body, when the source has one
  * @returns the resolved semantic document
  */
 export function buildAst(
   events: readonly BlockEvent[],
   context: SourceContext,
-  metadata: Attributes = {},
+  frontMatter?: { attributes: Attributes; range?: SourceRange },
 ): MdcxRoot<string> {
+  const { attributes: metadata = {}, range: frontMatterRange } =
+    frontMatter ?? {};
   const defaults = context.options.document ?? {};
   validateDocumentSelectors([defaults, metadata]);
   const kind = metadata.kind ?? defaults.kind ?? 'common';
@@ -54,6 +59,13 @@ export function buildAst(
     range: context.locate(0, context.source.length),
   };
   validateTree(root);
+  recordExtents(
+    context,
+    root,
+    frontMatterRange === undefined
+      ? undefined
+      : { frontMatter: frontMatterRange },
+  );
 
   const adapted = applyAdapters(root, context, eventNodes);
   validateTree(adapted);
@@ -186,17 +198,19 @@ function buildEvent(
                   : 'common',
             },
           );
+    const range = context.locate(
+      event.view.mapOffset(0),
+      event.view.mapOffset(event.view.text.length),
+    );
     const node: Record<string, unknown> = {
       type: event.type,
       kind: kind === 'common' ? undefined : kind,
       form: kind === 'common' ? undefined : 'block',
       ref: event.ref,
       attributes: event.attributes,
-      range: context.locate(
-        event.view.mapOffset(0),
-        event.view.mapOffset(event.view.text.length),
-      ),
+      range,
     };
+    recordExtents(context, { type: event.type, range }, event.metadataRange);
 
     if (event.children) {
       node.children = event.children.map((child) =>

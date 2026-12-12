@@ -194,6 +194,7 @@ function readNamed(input: BlockInput, type: string): BlockResult {
         namespace: header.namespace,
         attributes: header.attributes,
         ref: header.ref,
+        metadataRange: header.metadataRange,
         view: getExtent(lines, index, end),
       },
       next: end,
@@ -224,6 +225,7 @@ function readNamed(input: BlockInput, type: string): BlockResult {
       namespace: header.namespace,
       attributes: header.attributes,
       ref: header.ref,
+      metadataRange: header.metadataRange,
       children,
       view: getExtent(lines, index, end),
     },
@@ -267,5 +269,6 @@ function namedEvent(body: BlockEvent, header: BlockHeader): BlockEvent {
     namespace: header.namespace,
     attributes: header.attributes,
     ref: header.ref,
+    metadataRange: header.metadataRange,
   };
 }

@@ -5,8 +5,10 @@ import { ParseError } from '#parser/errors';
 
 import { CANONICAL_VERSION, isNode, normalizeNode } from '#tree';
 
+import type { NodeShape } from '#types';
+
 /** a document, or any node shape; a generic `Mdcx<A> | MdcxNode<A>` signature rejects read-only nodes from `get` and the full node type is checked at runtime because its recursive comparison exceeds the compiler's instantiation limit */
-export type HashInput = Mdcx<string> | { readonly type: string };
+export type HashInput = Mdcx<string> | NodeShape;
 
 /**
  * hashes the canonical content of one node, ignoring positions and formatting; text is hashed in its given Unicode form without NFC normalization, as `stringify` writes it, so text re-encoded by an editor or filesystem reads as changed

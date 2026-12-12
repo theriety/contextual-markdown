@@ -1,7 +1,7 @@
 import { stringifyAnnotationMapping } from '#parser/annotation';
 
 import { indent } from './indentation';
-import { hasSelectedMetadata } from './metadata';
+import { hasSelectedMetadata, writesType } from './metadata';
 
 import type { MdcxNode } from '#types';
 
@@ -31,7 +31,7 @@ export function formatInlineAnnotation(params: BlockAnnotationParams): string {
   if (!hasSelectedMetadata(node, context)) {
     return body;
   }
-  const selector = context.includes.includes('type')
+  const selector = writesType(node, context)
     ? `${node.kind ?? 'common'}:${isNamed ? node.type : ''}`
     : '';
 
@@ -57,7 +57,7 @@ export function formatLineAnnotation(
     return body;
   }
   // a namespace-only header ends a table, so rows and cells name their type
-  const selector = context.includes.includes('type')
+  const selector = writesType(node, context)
     ? ` ${node.kind ?? 'common'}:${node.type === 'tableRow' ? 'row' : 'cell'}`
     : '';
   const closing =
@@ -86,7 +86,7 @@ export function formatBlockAnnotation(params: BlockAnnotationParams): string {
     return body;
   }
 
-  const hasType = params.context.includes.includes('type');
+  const hasType = writesType(node, params.context);
   const isHtml = !isNamed && node.type === 'html';
   const classification =
     isNamed || isHtml ? node.type : (STRUCTURAL_SELECTORS.get(node.type) ?? '');
@@ -97,12 +97,13 @@ export function formatBlockAnnotation(params: BlockAnnotationParams): string {
 
   if (body !== '') {
     // list boundaries keep their closing assertion outside even empty items;
-    // literal HTML boundaries remain independent of HTML closing tags; a named
-    // body may follow unindented only as one line that is not itself a control
+    // literal HTML boundaries remain independent of HTML closing tags; a body
+    // written without its selector annotates one unindented line that is not
+    // itself a control, while a classified named block owns only indented lines
     lines.push(
       node.type === 'list' ||
         isHtml ||
-        (isNamed && (body.includes('\n') || isControlLine(body)))
+        (isNamed && (hasType || body.includes('\n') || isControlLine(body)))
         ? indent(body)
         : body,
     );

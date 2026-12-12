@@ -12,7 +12,7 @@ import {
   hasMatchingFormattingContent,
   writeReference,
 } from './inline/reference';
-import { hasMetadata, hasSelectedMetadata } from './metadata';
+import { hasMetadata, hasSelectedMetadata, writesEveryType } from './metadata';
 import { formatDestination, formatResourceTitle } from './resource';
 import { escapeText } from './text';
 
@@ -309,7 +309,7 @@ function writeFormatting(
   // a shared marker merges into `***`, which always reads as emphasis(strong)
   const isAlternating =
     (node.type === 'strong' && hasEmphasisEdge(node.children)) ||
-    ((context.profile === 'commonmark' || !context.includes.includes('type')) &&
+    ((context.profile === 'commonmark' || !writesEveryType(context)) &&
       context.formattingCandidate !== FLAT_FORMATTING_CANDIDATE);
   const body = writeInline(node.children, {
     ...context,

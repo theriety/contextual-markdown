@@ -10,7 +10,7 @@ import { StringifyError } from './errors';
 
 import { indent } from './indentation';
 import { writeInline } from './inline';
-import { hasMetadata, omitInferredAttributes } from './metadata';
+import { hasMetadata, omitInferredAttributes, writesType } from './metadata';
 import {
   formatAssociationLabel,
   formatDestination,
@@ -183,7 +183,7 @@ function writeMarkdownBlock(
 
       if (
         body === '' &&
-        (context.includes.includes('type') ||
+        (writesType(node, context) ||
           context.profile === 'commonmark' ||
           node.children.length === 0)
       ) {

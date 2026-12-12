@@ -1,0 +1,45 @@
+# Edges
+
+:x[1] starts this paragraph.
+
+## LIB03 :state:status[open]{round: 1}
+
+| Task | State |
+| --- | --- |
+| LIB03 | done :x[2] |
+
+This paragraph ends with :y[3]
+
+See [the doc][r] and `code`.
+
+- tight item
+- item with code:
+
+  ```
+  first line
+  ```
+
+- item with annotated code:
+
+  :: { k: 1 }
+  ```js
+  item line
+  ```
+
+> ```
+> quoted line
+> ```
+
+> :: { k: 2 }
+> ```js
+> quoted annotated line
+> ```
+
+:: { k: 3 }
+```js
+annotated line
+```
+
+    indented line
+
+[r]: https://example.com/doc

@@ -349,6 +349,11 @@ export interface NodeMetadata {
   data?: Record<string, unknown>;
 }
 
+/** any node by its discriminant alone; functions taking nodes of every namespace and mutability check the full shape at runtime, as comparing namespaced node unions exceeds the compiler's instantiation limit */
+export interface NodeShape {
+  readonly type: string;
+}
+
 /** typed semantic attribute mapping */
 export type Attributes = Record<string, JsonValue>;
 

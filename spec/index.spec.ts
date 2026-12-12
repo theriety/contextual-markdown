@@ -7,11 +7,13 @@ describe('mod:index', () => {
     expect(Object.keys(mdcx).sort()).toEqual([
       'Mdcx',
       'ParseError',
+      'PatchError',
       'StringifyError',
       'ValidationError',
       'diff',
       'hash',
       'parse',
+      'patch',
       'select',
       'stringify',
     ]);

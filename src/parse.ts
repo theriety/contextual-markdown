@@ -11,6 +11,8 @@ import { parseInline } from '#parser/inline';
 
 import { isPhrasing, validateParseOptions, validateTree } from '#tree';
 
+import type { MetadataRange } from '#lexer/types';
+
 import type { ParseOptions } from '#parser/types';
 
 import type {
@@ -29,6 +31,26 @@ export function parse<const A extends string = never>(
   source: string,
   options: ParseOptions<A> = {},
 ): Mdcx<ParsedNamespace<A>> {
+  return parseWithExtents(source, options).document;
+}
+
+/**
+ * parses source and keeps the extents of the metadata syntax written for each
+ * node, which `patch` needs to edit annotations in place; the extents stay
+ * internal so public trees carry plain source ranges
+ * @param source original source text
+ * @param options parser configuration
+ * @returns the resolved semantic document, the extents keyed by node type and source offsets, the identifiers of the document's definitions, and a reader of inline source that resolves references against them
+ */
+export function parseWithExtents<const A extends string = never>(
+  source: string,
+  options: ParseOptions<A> = {},
+): {
+  document: Mdcx<ParsedNamespace<A>>;
+  extents: ReadonlyMap<string, MetadataRange>;
+  definitions: ReadonlySet<string>;
+  readInline: (fragment: string) => Array<MdcxPhrasingContent<string>>;
+} {
   validateParseOptions(options);
   const context = createContext(source, options);
   const frontmatter = readFrontMatter(
@@ -36,10 +58,19 @@ export function parse<const A extends string = never>(
     context,
   );
   const events = recognizeBlocks(frontmatter.lines, context);
-  const root = buildAst(events, context, frontmatter.attributes);
+  const root = buildAst(events, context, frontmatter);
   validateTree(root);
 
-  return new Mdcx(root);
+  return {
+    document: new Mdcx(root),
+    extents: context.extents,
+    definitions: new Set(context.definitions.keys()),
+    readInline: (fragment) =>
+      parseInline(createSourceView(fragment), {
+        ...createContext(fragment, options),
+        definitions: context.definitions,
+      }),
+  };
 }
 
 /**
