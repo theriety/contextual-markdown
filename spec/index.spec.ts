@@ -10,6 +10,7 @@ describe('mod:index', () => {
       'StringifyError',
       'ValidationError',
       'diff',
+      'hash',
       'parse',
       'select',
       'stringify',

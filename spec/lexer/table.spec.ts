@@ -23,7 +23,6 @@ describe('table rows', () => {
       children: [
         {
           type: 'table',
-          align: [null, null],
           children: [
             headerRow,
             {
@@ -51,7 +50,7 @@ describe('table rows', () => {
       expect(normalize(tree)).toEqual({
         type: 'root',
         children: [
-          { type: 'table', align: [null, null], children: [headerRow] },
+          { type: 'table', children: [headerRow] },
           {
             type: 'paragraph',
             ...envelope,
