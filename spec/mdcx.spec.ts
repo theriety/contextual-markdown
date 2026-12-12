@@ -181,6 +181,19 @@ describe('cl:Mdcx', () => {
     });
   });
 
+  describe('fn:select', () => {
+    it('should select from its own tree', () => {
+      expect(
+        parse('Hi :x[there]{a: 1}#there.').select({ where: { a: 1 } }),
+      ).toEqual([
+        expect.objectContaining({
+          path: ['children', 0, 'children', 1],
+          node: expect.objectContaining({ ref: 'there' }),
+        }),
+      ]);
+    });
+  });
+
   describe('fn:diff', () => {
     it('should compare against wrapped and plain targets alike', () => {
       const before = parse('Hello');

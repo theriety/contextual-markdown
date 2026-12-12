@@ -59,12 +59,14 @@ src
 │       metadata.ts, resource.ts, table.ts, text.ts
 ├── differ                       # delta, similarity, indexing, matching, and operations
 ├── validator             # schema types, root narrowing, attribute and content-model checks
+├── selector              # query types, attribute conditions, and heading sections
 ├── types                 # local recursive structural interfaces
-├── mdcx.ts               # immutable document object: json, get, stringify, diff
+├── mdcx.ts               # immutable document object: json, get, select, stringify, diff
 ├── parse.ts              # document and fragment parsing entry points
 ├── stringify.ts          # document writer entry point
 ├── diff.ts               # semantic comparison entry point
 ├── validate.ts           # schema validation entry point used by Mdcx.validate
+├── select.ts             # node selection entry point
 └── index.ts              # minimal public exports: entry points, Mdcx, errors, types
 spec
 ├── commonmark            # pinned fixtures, faithful renderer, registry, reports
@@ -98,6 +100,7 @@ spec
 | `stringifier/resource.ts`                 | Serialize destinations, titles, and reference associations                                      |
 | `stringifier/text.ts`                     | Escape literal text for the active Markdown context                                             |
 | `validator` and `validate.ts`             | Check a frozen tree against a content-model schema without changing it                          |
+| `selector` and `select.ts`                | Pick nodes by node-level criteria with their paths and source ranges, without changing the tree |
 | `differ`                                  | Match snapshots and generate explicit source/target paths without synthesizing references       |
 
 ### State transitions

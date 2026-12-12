@@ -1,8 +1,11 @@
 import { diff } from '#diff';
+import { select } from '#select';
 import { stringify } from '#stringify';
 
 import { validateTree, walk } from '#tree';
 import { validateDocument } from '#validate';
+
+import type { NodeMatch, NodeQuery } from '#selector/types';
 
 import type { StringifyOptions } from '#stringifier/types';
 
@@ -101,6 +104,15 @@ export class Mdcx<A extends string = never, R = MdcxRoot<A>> {
     return namespaces?.values().next().value as
       | DeepReadonly<MdcxNode<A>>
       | undefined;
+  }
+
+  /**
+   * selects nodes by type, reference, span, attributes, section, row and scope
+   * @param query node-level criteria, all of which must hold
+   * @returns read-only matches with paths and source ranges, in document order
+   */
+  public select(query: NodeQuery): Array<NodeMatch<A>> {
+    return select(this.#ast, query);
   }
 
   /**

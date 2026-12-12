@@ -4,6 +4,8 @@ export { Mdcx } from '#mdcx';
 
 export { parse } from '#parse';
 
+export { select } from '#select';
+
 export { ParseError } from '#parser/errors';
 
 export { stringify } from '#stringify';
@@ -29,6 +31,21 @@ export type {
   StringifyOptions,
   WriterContext,
 } from '#stringifier/types';
+
+export type {
+  NodeQuery,
+  RefSpan,
+  SectionSelector,
+  HeadingPath,
+  QueryAxis,
+  AttributeCondition,
+  EqualityCondition,
+  MembershipCondition,
+  InclusionCondition,
+  PresenceCondition,
+  NegatedCondition,
+  NodeMatch,
+} from '#selector/types';
 
 export type { NodePath } from '#tree';
 
