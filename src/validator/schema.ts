@@ -154,7 +154,7 @@ export function invalid(message: string): ValidationError {
  * @param where schema field holding the selector
  */
 function checkSelector(selector: unknown, where: string): void {
-  if (typeof selector !== 'string' || !SELECTOR.test(selector)) {
+  if (!isNodeSelector(selector)) {
     throw invalid(
       `Invalid selector ${JSON.stringify(selector)} in "${where}"; use "kind:type", where either side may be "*".`,
     );
@@ -229,4 +229,13 @@ function checkPattern(selector: string, pattern: ChildPattern): void {
       `A children step of "${selector}" needs whole-number bounds with min <= max.`,
     );
   }
+}
+
+/**
+ * checks whether a value is a well-formed `kind:type` selector
+ * @param selector value to check
+ * @returns whether the value is a selector
+ */
+export function isNodeSelector(selector: unknown): selector is NodeSelector {
+  return typeof selector === 'string' && SELECTOR.test(selector);
 }
