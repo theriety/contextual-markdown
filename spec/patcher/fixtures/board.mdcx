@@ -1,0 +1,30 @@
+---
+kind: state
+type: board
+# owners rotate weekly
+owner: tech-lead
+tags:
+  - billing
+  - state
+---
+# Board
+
+:: state:lane {title: Doing} #lane-doing
+  :: state:card {status: open, points: 3} #card-a
+    Write the :state:link[contract]{target: "contract.mdcx#sc-1"}#link-a today.
+
+  :: state:card #card-b
+    Review **fixtures** and :[notes]{seen: true}.
+;; #lane-doing
+
+## Checks
+
+| Check | State |
+| --- | --- |
+| Lint | :state:status[green]{run: 41}#status-lint |
+| Tests | red |
+
+- First step
+- Second step
+
+Closing words.

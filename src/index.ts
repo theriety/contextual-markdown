@@ -6,15 +6,21 @@ export { Mdcx } from '#mdcx';
 
 export { parse } from '#parse';
 
+export { patch } from '#patch';
+
 export { select } from '#select';
 
 export { ParseError } from '#parser/errors';
+
+export { PatchError } from '#patcher/errors';
 
 export { stringify } from '#stringify';
 
 export { StringifyError } from '#stringifier/errors';
 
 export { ValidationError } from '#validator/errors';
+
+export type { HashInput } from '#hash';
 
 export type { ParseErrorCode } from '#parser/errors';
 
@@ -55,6 +61,23 @@ export type {
   NodeMatch,
 } from '#selector/types';
 
+export type {
+  PatchTarget,
+  PatchContent,
+  InsertPosition,
+  ReplaceEdit,
+  RemoveEdit,
+  InsertEdit,
+  SetAttributeEdit,
+  DeleteAttributeEdit,
+  ReplaceTextEdit,
+  PatchEdit,
+  PatchOptions,
+  PatchResult,
+} from '#patcher/types';
+
+export type { PatchErrorCode } from '#patcher/errors';
+
 export type { NodePath } from '#tree';
 
 export type { ValidatedRoot } from '#validator/inference';
@@ -80,6 +103,7 @@ export type {
   Attributes,
   SourcePosition,
   SourceRange,
+  NodeShape,
   NodeMetadata,
   NativeMetadata,
   HeadingDepth,

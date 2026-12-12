@@ -1,3 +1,4 @@
+import { writesEveryType } from '../metadata';
 import { escapeText } from '../text';
 
 import type { MdcxPhrasingContent } from '#types';
@@ -17,7 +18,7 @@ export function selectFormattingMarker(
   previousMarker?: '*' | '_',
 ): '*' | '_' | undefined {
   if (
-    (context.profile !== 'commonmark' && context.includes.includes('type')) ||
+    (context.profile !== 'commonmark' && writesEveryType(context)) ||
     !['emphasis', 'strong'].includes(node.type)
   ) {
     return undefined;
@@ -38,7 +39,7 @@ export function selectFormattingMarker(
  */
 export function writePlainText(value: string, context: WriterContext): string {
   if (context.profile !== 'commonmark') {
-    return escapeText(value, !context.includes.includes('type'));
+    return escapeText(value, !writesEveryType(context));
   }
   if (context.formattingCandidate === 0 || context.formattingCandidate === 1) {
     return escapeText(value);

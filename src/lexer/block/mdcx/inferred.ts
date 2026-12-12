@@ -1,6 +1,10 @@
 import { isListEvent, recognizeBlocks } from '#lexer/block';
 import { readHtmlStart } from '#lexer/block/opaque';
-import { annotateEvent, STRUCTURAL_TYPES } from '#lexer/controls';
+import {
+  annotateEvent,
+  mergeMetadataRange,
+  STRUCTURAL_TYPES,
+} from '#lexer/controls';
 import { getExtent, joinViews } from '#lexer/source';
 import { trimSpace } from '#lexer/whitespace';
 
@@ -235,6 +239,7 @@ function resolveInferredEvent(
         namespace: header.namespace,
         attributes: header.attributes,
         ref: header.ref,
+        metadataRange: header.metadataRange,
         children: remaining,
         view: getExtent(lines, index, end),
       }
@@ -242,7 +247,13 @@ function resolveInferredEvent(
         first.ref !== undefined &&
         header.ref !== undefined &&
         first.ref !== header.ref
-      ? { ...first, ref: header.ref }
+      ? {
+          ...first,
+          ref: header.ref,
+          metadataRange: mergeMetadataRange(first.metadataRange, header, {
+            hasOuterAttributes: false,
+          }),
+        }
       : owned && isListEvent(first) && !header.type && !header.namespace
         ? annotateEvent(first, header, context)
         : annotateTarget(first, input);

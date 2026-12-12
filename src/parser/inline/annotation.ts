@@ -5,11 +5,16 @@ import { isMarkdownPhrasingShape, resolveNodeKind } from '#tree';
 import { parseAnnotationMapping } from '../annotation';
 import { ParseError } from '../errors';
 
-import type { SourceContext, SourceView } from '#lexer/types';
+import type { MetadataRange, SourceContext, SourceView } from '#lexer/types';
 
 import type { InlineSelector } from '#syntax/inline/types';
 
-import type { Attributes, MdcxPhrasingContent, SourcePosition } from '#types';
+import type {
+  Attributes,
+  MdcxPhrasingContent,
+  SourcePosition,
+  SourceRange,
+} from '#types';
 
 /** semantic input to a recognized annotation builder */
 export interface BuildAnnotationParams {
@@ -26,6 +31,8 @@ export interface InlineSuffix {
   end: number;
   attributes?: Attributes;
   ref?: string;
+  /** extents of the written mapping, or its insertion point, and reference */
+  metadataRange: MetadataRange;
 }
 
 /** source capabilities used by annotation diagnostics */
@@ -76,43 +83,18 @@ export function readInlineSuffix(
 ): InlineSuffix {
   let cursor = start;
   let attributes: Attributes | undefined;
+  const locate = (from: number, to: number): SourceRange =>
+    context.locate(view.mapOffset(from), view.mapOffset(to));
+  // an annotation without a mapping records where one would be written
+  let attributesRange = locate(start, start);
+  let refRange: SourceRange | undefined;
 
-  if (view.text[cursor] === '{') {
-    const mappingStart = cursor;
-    const end = findFlowMappingEnd({
-      source: view.text,
-      startIndex: cursor,
-      options: {
-        position: context.locate(view.mapOffset(cursor), view.mapOffset(cursor))
-          .start,
-      },
-    });
+  const mapping = readInlineMapping(view, cursor, context);
 
-    if (end === null) {
-      throw createSyntaxError(
-        'Unterminated inline attribute mapping.',
-        cursor,
-        {
-          view,
-          context,
-        },
-      );
-    }
-
-    attributes = parseAnnotationMapping({
-      mapping: end,
-      getPosition: (offset) =>
-        context.locate(
-          view.mapOffset(mappingStart + offset),
-          view.mapOffset(mappingStart + offset),
-        ).start,
-      context: {
-        name: 'inline annotation',
-        position: context.locate(view.mapOffset(cursor), view.mapOffset(cursor))
-          .start,
-      },
-    });
-    cursor = end.end;
+  if (mapping) {
+    attributes = mapping.attributes;
+    attributesRange = locate(cursor, mapping.end);
+    cursor = mapping.end;
   }
 
   let ref: string | undefined;
@@ -132,10 +114,64 @@ export function readInlineSuffix(
     }
 
     ref = match[1];
+    refRange = locate(cursor, cursor + match[0].length);
     cursor += match[0].length;
   }
 
-  return { attributes, ref, end: cursor };
+  return {
+    attributes,
+    ref,
+    end: cursor,
+    metadataRange: {
+      attributes: attributesRange,
+      ...(refRange !== undefined && { ref: refRange }),
+    },
+  };
+}
+
+/**
+ * reads the single-line balanced mapping that may open an inline suffix
+ * @param view mapped inline source
+ * @param start offset where a mapping would open
+ * @param context document diagnostics and resolution options
+ * @returns parsed attributes and the offset after the mapping, or nothing when no mapping opens there
+ * @throws {ParseError} when the mapping is unterminated or invalid
+ */
+function readInlineMapping(
+  view: SourceView,
+  start: number,
+  context: SourceContext,
+): { attributes: Attributes; end: number } | undefined {
+  if (view.text[start] !== '{') {
+    return undefined;
+  }
+
+  const getPosition = (offset: number): SourcePosition =>
+    context.locate(
+      view.mapOffset(start + offset),
+      view.mapOffset(start + offset),
+    ).start;
+  const end = findFlowMappingEnd({
+    source: view.text,
+    startIndex: start,
+    options: { position: getPosition(0) },
+  });
+
+  if (end === null) {
+    throw createSyntaxError('Unterminated inline attribute mapping.', start, {
+      view,
+      context,
+    });
+  }
+
+  return {
+    attributes: parseAnnotationMapping({
+      mapping: end,
+      getPosition,
+      context: { name: 'inline annotation', position: getPosition(0) },
+    }),
+    end: end.end,
+  };
 }
 
 /**

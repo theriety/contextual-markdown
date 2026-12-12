@@ -1,18 +1,18 @@
-import { parseAnnotationMapping } from '#parser/annotation';
 import { ParseError } from '#parser/errors';
 
 import { readResource } from '#syntax/inline/literals';
 
 import { skipInlineOpaque } from './boundary';
-import { findFlowMappingEnd } from './mapping';
+import { readHeaderMapping } from './header-mapping';
 import { sliceView } from './source';
 
 import { trimSpace, trimSpaceEnd } from './whitespace';
 
-import type { Attributes, SourcePosition } from '#types';
+import type { Attributes, SourcePosition, SourceRange } from '#types';
 
 import type {
   BlockEvent,
+  MetadataRange,
   SourceContext,
   SourceLine,
   SourceView,
@@ -26,6 +26,8 @@ export interface BlockHeader {
   type?: string;
   attributes?: Attributes;
   ref?: string;
+  /** source extents of the written mapping, or its insertion point, and reference */
+  metadataRange?: MetadataRange;
 }
 
 /** shared coordinates for one closing assertion */
@@ -232,8 +234,8 @@ export function annotateEvent<Event extends BlockEvent>(
   event: Event,
   header: BlockHeader,
   context: SourceContext,
-): Omit<Event, 'namespace' | 'attributes' | 'ref'> &
-  Pick<BlockEvent, 'namespace' | 'attributes' | 'ref'> {
+): Omit<Event, 'namespace' | 'attributes' | 'ref' | 'metadataRange'> &
+  Pick<BlockEvent, 'namespace' | 'attributes' | 'ref' | 'metadataRange'> {
   const position = context.locate(
     event.view.mapOffset(0),
     event.view.mapOffset(event.view.text.length),
@@ -281,6 +283,36 @@ export function annotateEvent<Event extends BlockEvent>(
     namespace: header.namespace ?? event.namespace,
     attributes: outerAttributes ?? event.attributes,
     ref: header.ref ?? event.ref,
+    metadataRange: mergeMetadataRange(event.metadataRange, header, {
+      hasOuterAttributes: outerAttributes !== undefined,
+    }),
+  };
+}
+
+/**
+ * locates the metadata an outer annotation adds to an already annotated target
+ * @param inner extents already recorded for the target
+ * @param outer opening controls of the outer annotation
+ * @param options how the outer annotation relates to the target
+ * @param options.hasOuterAttributes whether the outer annotation supplies the attributes
+ * @returns extents of the mapping and reference that now describe the target
+ */
+export function mergeMetadataRange(
+  inner: MetadataRange | undefined,
+  outer: Pick<BlockHeader, 'ref' | 'metadataRange'>,
+  options: { hasOuterAttributes: boolean },
+): MetadataRange {
+  // the attributes slot stays with the annotation nearest the target unless
+  // the outer one supplies the mapping, so an inserted mapping never conflicts
+  const attributes =
+    options.hasOuterAttributes || inner?.attributes === undefined
+      ? outer.metadataRange?.attributes
+      : inner.attributes;
+  const ref = outer.ref === undefined ? inner?.ref : outer.metadataRange?.ref;
+
+  return {
+    ...(attributes !== undefined && { attributes }),
+    ...(ref !== undefined && { ref }),
   };
 }
 
@@ -295,43 +327,27 @@ function readHeaderSuffix(
   view: SourceView,
   start: number,
   context: SourceContext,
-): Pick<BlockHeader, 'attributes' | 'ref' | 'content'> {
+): Pick<BlockHeader, 'attributes' | 'ref' | 'content' | 'metadataRange'> {
   const { text } = view;
   let cursor = start;
   let attributes: Attributes | undefined;
   let ref: string | undefined;
+  const locate = (from: number, to: number): SourceRange =>
+    context.locate(view.mapOffset(from), view.mapOffset(to));
+  // a header without a mapping records where one would be written
+  let attributesRange = locate(start, start);
+  let refRange: SourceRange | undefined;
 
   while (text[cursor] === ' ' || text[cursor] === '\t') {
     cursor++;
   }
 
-  if (text[cursor] === '{') {
-    const mappingStart = cursor;
-    const getPosition = (offset: number): SourcePosition =>
-      context.locate(
-        view.mapOffset(mappingStart + offset),
-        view.mapOffset(mappingStart + offset),
-      ).start;
-    const end = findFlowMappingEnd({
-      source: text,
-      startIndex: cursor,
-      options: { position: getPosition(0) },
-    });
+  const mapping = readHeaderMapping(view, cursor, context);
 
-    if (end === null) {
-      throw new ParseError(
-        'MDCX_ANNOTATION_INVALID',
-        'Unclosed block attribute mapping.',
-        getPosition(0),
-      );
-    }
-
-    attributes = parseAnnotationMapping({
-      mapping: end,
-      context: { name: 'Block annotation', position: getPosition(0) },
-      getPosition,
-    });
-    cursor = end.end;
+  if (mapping) {
+    attributes = mapping.attributes;
+    attributesRange = locate(cursor, mapping.end);
+    cursor = mapping.end;
   }
 
   while (text[cursor] === ' ' || text[cursor] === '\t') {
@@ -343,6 +359,7 @@ function readHeaderSuffix(
 
     if (reference) {
       ref = reference[1];
+      refRange = locate(cursor, cursor + reference[0].length);
       cursor += reference[0].length;
     }
   }
@@ -351,7 +368,15 @@ function readHeaderSuffix(
     cursor++;
   }
 
-  return { attributes, ref, content: cursor };
+  return {
+    attributes,
+    ref,
+    content: cursor,
+    metadataRange: {
+      attributes: attributesRange,
+      ...(refRange !== undefined && { ref: refRange }),
+    },
+  };
 }
 
 /**

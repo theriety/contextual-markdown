@@ -16,10 +16,22 @@ export interface BlockSource {
 export interface SourceContext {
   bypassAdapter?: Adapter<MdcxNode<string>>;
   source: string;
+  /** metadata syntax extents of parsed nodes, keyed by node type and source offsets; internal to the parser and `patch` */
+  extents: Map<string, MetadataRange>;
   budget: ParseBudget;
   definitions: Map<string, ReferenceDefinition>;
   options: ParseOptions;
   locate(start: number, end: number): SourceRange;
+}
+
+/** source extents of the metadata syntax written for one node */
+export interface MetadataRange {
+  /** the annotation's `{...}` mapping, or an empty extent where a mapping would be written when it has none */
+  attributes?: SourceRange;
+  /** the annotation's `#ref` suffix, when it has one */
+  ref?: SourceRange;
+  /** the YAML body between the front-matter fences of a document root */
+  frontMatter?: SourceRange;
 }
 
 /** shared recursion accounting across all syntax contexts */
@@ -44,6 +56,8 @@ export interface BlockEvent {
   namespace?: string;
   attributes?: Attributes;
   ref?: string;
+  /** source extents of the annotation mapping, or its insertion point, and reference */
+  metadataRange?: MetadataRange;
   isCustom?: boolean;
   /** lexical body without its owning annotation envelope */
   body?: SourceView;
