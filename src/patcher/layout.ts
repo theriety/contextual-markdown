@@ -91,9 +91,9 @@ function renderNode(node: MdcxNode<string>, place: Place): string {
   const context: WriterContext = {
     ...createWriterContext({
       includes: ['meta', 'type', 'reference', 'attributes', 'closing'],
+      defaultNodeKind: 'common',
     }),
     definitions: place.definitions,
-    isClassified: (kind) => kind !== 'common',
   };
   const write = (children: readonly NodeShape[]): string => {
     const root = { type: 'root', children };

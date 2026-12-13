@@ -20,6 +20,7 @@ export { validateAdapters } from './validation/adapters';
 export { normalize, normalizeNode, CANONICAL_VERSION } from './normalize';
 
 export {
+  isNodeKind,
   resolveNodeKind,
   validateNodeKind,
   validateParseOptions,

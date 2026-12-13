@@ -18,6 +18,12 @@ import type { MdcxPhrasingContent } from '#types';
 
 import type { WriterContext } from '../types';
 
+/** a native link reference, plain or classified */
+export type ReferenceLink = Extract<
+  MdcxPhrasingContent<string>,
+  { type: 'linkReference'; referenceType: string }
+>;
+
 /** read-only comparison output with no semantic child axis */
 interface ContentSignature {
   signature: string;
@@ -130,6 +136,28 @@ export function writeReference(
         : '';
 
   return `[${content}]${suffix}`;
+}
+
+/**
+ * finds a shortcut reference written first in a paragraph, which a following
+ * `:` would turn into a definition
+ * @param node first phrasing node written in the run
+ * @param source the node's written source
+ * @param context whether the run opens a paragraph
+ * @returns the reference, or nothing when no definition could start
+ */
+export function findOpener(
+  node: MdcxPhrasingContent<string>,
+  source: string,
+  context: WriterContext,
+): ReferenceLink | undefined {
+  return context.isAtParagraphStart &&
+    node.type === 'linkReference' &&
+    'referenceType' in node &&
+    node.referenceType === 'shortcut' &&
+    source.startsWith('[')
+    ? node
+    : undefined;
 }
 
 /**
