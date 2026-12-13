@@ -524,6 +524,7 @@ describe('fn:select', () => {
             children: [{ type: 'text', value: 'Hello' }],
           },
           path: ['children', 0],
+          references: [],
         },
       ]);
     });
