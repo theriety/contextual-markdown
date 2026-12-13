@@ -5,12 +5,18 @@ import { readResource } from '#syntax/inline/literals';
 
 import { skipInlineOpaque } from './boundary';
 import { findFlowMappingEnd } from './mapping';
+import { sliceView } from './source';
 
 import { trimSpace, trimSpaceEnd } from './whitespace';
 
 import type { Attributes, SourcePosition } from '#types';
 
-import type { BlockEvent, SourceContext, SourceView } from './types';
+import type {
+  BlockEvent,
+  SourceContext,
+  SourceLine,
+  SourceView,
+} from './types';
 
 /** syntactic opening selector, independent of semantic namespace resolution */
 export interface BlockHeader {
@@ -26,6 +32,14 @@ export interface BlockHeader {
 export interface ClosingSource {
   context: SourceContext;
   view: SourceView;
+}
+
+/** inline target and terminal closer of a one-line header */
+export interface OneLineTarget {
+  /** target between the header and its closer, without trailing space */
+  target: SourceLine;
+  /** terminal closer text, starting at its `;;` */
+  closer: string;
 }
 
 export const STRUCTURAL_TYPES: Readonly<Record<string, string>> = {
@@ -81,6 +95,32 @@ export function readHeader(
   return !selector && !suffix.attributes && !suffix.ref
     ? null
     : { ...header, ...suffix };
+}
+
+/**
+ * isolates the inline target that a one-line header covers
+ * @param line physical line opened by the header
+ * @param header recognized header followed by inline content
+ * @returns the target and its closer, or null without a terminal closer
+ */
+export function readOneLineTarget(
+  line: SourceLine,
+  header: BlockHeader,
+): OneLineTarget | null {
+  const { text } = line.view;
+  const closing = findClosingIndex(text, header.content);
+
+  if (closing < 0) {
+    return null;
+  }
+
+  const body = sliceView(line.view, header.content, closing);
+  const view = sliceView(body, 0, trimSpaceEnd(body.text).length);
+
+  return {
+    target: { view, end: view.mapOffset(view.text.length) },
+    closer: text.slice(closing),
+  };
 }
 
 /**

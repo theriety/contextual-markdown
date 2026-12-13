@@ -3,13 +3,13 @@ import { ParseError } from '#parser/errors';
 import { recognizeBlocks } from '../block';
 import {
   assertCloser,
-  findClosingIndex,
   readHeader,
+  readOneLineTarget,
   STRUCTURAL_TYPES,
 } from '../controls';
-import { getExtent, sliceView, joinViews } from '../source';
+import { getExtent, joinViews } from '../source';
 
-import { trimSpaceEnd, trimSpace } from '../whitespace';
+import { trimSpace } from '../whitespace';
 
 import { consumeCloser, readOwnedBody } from './mdcx/body';
 import { annotateTarget, readInferred } from './mdcx/inferred';
@@ -27,6 +27,7 @@ export {
   assertCloser,
   findClosingIndex,
   readHeader,
+  readOneLineTarget,
 } from '../controls';
 
 /**
@@ -93,10 +94,10 @@ function readOneLine(
   input: BlockInput,
   namedType: string | undefined,
 ): BlockResult {
-  const { lines: _lines, index, context, line, header } = input;
-  const closing = findClosingIndex(line.view.text, header.content);
+  const { index, context, line, header } = input;
+  const oneLine = readOneLineTarget(line, header);
 
-  if (closing < 0) {
+  if (!oneLine) {
     throw new ParseError(
       'MDCX_CLOSING_MARKER_INVALID',
       'One-line block annotations require a terminal ;;.',
@@ -104,16 +105,9 @@ function readOneLine(
     );
   }
 
-  assertCloser(line.view.text.slice(closing), header, {
-    context,
-    view: line.view,
-  });
-  const body = sliceView(line.view, header.content, closing);
-  const trimmed = sliceView(body, 0, trimSpaceEnd(body.text).length);
-  const events = recognizeBlocks(
-    [{ view: trimmed, end: trimmed.mapOffset(trimmed.text.length) }],
-    context,
-  );
+  assertCloser(oneLine.closer, header, { context, view: line.view });
+  const trimmed = oneLine.target.view;
+  const events = recognizeBlocks([oneLine.target], context);
 
   if (
     namedType !== undefined &&
@@ -143,7 +137,7 @@ function readOneLine(
 
   return {
     event: {
-      ...annotateTarget(event, input, true),
+      ...annotateTarget(event, input),
       body: trimmed,
       selector: header.type,
       view: line.view,

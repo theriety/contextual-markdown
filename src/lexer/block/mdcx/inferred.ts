@@ -251,13 +251,11 @@ function resolveInferredEvent(
  * applies metadata to the complete target or its selected structural item
  * @param event recognized native target
  * @param input opening controls and shared source coordinates
- * @param shouldMergeList whether adjacent one-line items retain their list group
  * @returns annotated event with the same structural ownership
  */
 export function annotateTarget(
   event: BlockEvent,
   input: BlockInput,
-  shouldMergeList = false,
 ): BlockEvent {
   const { header, context } = input;
   const expected =
@@ -269,7 +267,6 @@ export function annotateTarget(
   ) {
     return {
       ...event,
-      shouldMergeList,
       children: event.children.map((item, index) =>
         index === 0
           ? annotateEvent(item, { ...header, type: undefined }, context)
