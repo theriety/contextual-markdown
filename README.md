@@ -392,7 +392,7 @@ See [worked examples](EXAMPLE.md) for recursive inline content, HTML, tables, an
 
 `ParseOptions<A>` contains `profile`, `mode`, `onDiagnostic`, `defaultNodeKind`, `resolveNodeKind`, `document`, `onNode`, and `adapters`. Strict mode is the default. Recovery requires an `onDiagnostic` callback and reports authorized repairs; it does not make invalid structure an unqualified successful parse.
 
-`StringifyOptions` contains `profile`, `closingMarkers`, `includes`, `defaultNodeKind`, and `adapters`.
+`StringifyOptions` contains `profile`, `closingMarkers`, `includes`, `defaultNodeKind`, `omit`, and `adapters`.
 
 ```ts
 includes?: Array<'meta' | 'type' | 'reference' | 'attributes' | 'closing'>
@@ -408,6 +408,25 @@ doc.stringify({ includes: ['type', 'attributes'], defaultNodeKind: 'common' });
 ```
 
 Text is escaped only where a character would otherwise open syntax, and soft line breaks in a paragraph are written as line breaks.
+
+```ts
+omit?: OmitRule | readonly OmitRule[]
+// OmitRule = OmitMatcher | OmitPredicate
+// OmitMatcher = NodeQuery & { attribute?: string | readonly string[]; unwrap?: true }
+// OmitPredicate = (target: { node, path } | { node, path, attribute: { name, value } }) => boolean | 'unwrap'
+```
+
+`omit` leaves chosen nodes and attributes out of the written text without changing the tree. A matcher is a `select` query: every field it gives must hold, and a list of rules leaves out whatever any one rule matches. With `attribute`, it leaves those attributes out of the nodes it selects; with `unwrap`, it keeps their content and leaves out only their annotations, so `:mdcx:mark[lease]{…}` is written `lease`; with neither, the nodes go with everything inside them. A predicate is asked at most once per node it still writes, then once per attribute `includes` would write: `attributes` for nodes, and `meta` for the root's front matter keys. It returns `true` to leave the node or attribute out, `false` to keep it, or `'unwrap'` for a node; any other answer throws a `TypeError`. The document root is never left out, only its attributes. A table cell or header row that goes is written empty, so the table keeps its columns; any other node left without content goes too, and a reference whose definition goes is written as its content. A node whose written attributes all go, and that carries no other selected metadata, gets no annotation, as under `includes` without `attributes`. A malformed rule throws a `TypeError`; an error a predicate throws passes through unchanged. Like excluded `includes`, what `omit` leaves out does not round-trip.
+
+```ts
+// search hits for an agent: column numbers are noise
+hits.stringify({ includes, omit: { attribute: 'col' } });
+
+// every state note, and T9's draft attribute
+doc.stringify({
+  omit: [{ node: 'state:note' }, { ref: 'T9', attribute: 'draft' }],
+});
+```
 
 ### Selecting nodes
 

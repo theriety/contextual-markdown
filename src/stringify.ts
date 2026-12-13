@@ -2,6 +2,7 @@ import { toRoot } from '#mdcx';
 import { writeFlow } from '#stringifier/block';
 import { createWriterContext } from '#stringifier/context';
 import { stringifyDocumentMetadata } from '#stringifier/document';
+import { projectOmissions } from '#stringifier/omit';
 
 import { isMarkdownShape, validateTree, walk } from '#tree';
 
@@ -25,12 +26,11 @@ export function stringify<A extends string>(
   document: Mdcx<A> | MdcxRoot<A>,
   options: StringifyOptions = {},
 ): string {
-  const ast = toRoot(document);
-  validateTree(ast);
-  const context = {
-    ...createWriterContext(options),
-    definitions: collectDefinitions(ast),
-  };
+  const source = toRoot(document);
+  validateTree(source);
+  const writer = createWriterContext(options);
+  const ast = projectOmissions(source, options.omit, writer);
+  const context = { ...writer, definitions: collectDefinitions(ast) };
 
   return [
     stringifyDocumentMetadata(ast, context),

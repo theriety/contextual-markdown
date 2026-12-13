@@ -21,11 +21,12 @@ export function createWriterContext(
           'includes',
           'adapters',
           'defaultNodeKind',
+          'omit',
         ].includes(key),
     )
   ) {
     throw new StringifyError(
-      'Unknown stringifier option. Use profile, closingMarkers, includes, adapters, and defaultNodeKind only.',
+      'Unknown stringifier option. Use profile, closingMarkers, includes, adapters, defaultNodeKind, and omit only.',
     );
   }
 

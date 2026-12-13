@@ -39,6 +39,12 @@ export type {
 export type {
   ClosingMarkerPolicy,
   StringifyOptions,
+  OmitRule,
+  OmitMatcher,
+  OmitPredicate,
+  OmitTarget,
+  NodeTarget,
+  AttributeTarget,
   WriterContext,
 } from '#stringifier/types';
 
