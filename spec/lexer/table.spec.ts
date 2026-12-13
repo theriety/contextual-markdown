@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parse } from '#parse';
+import { stringify } from '#stringify';
 import { normalize } from '#tree';
 
 const header = '| A | B |\n| --- | --- |\n';
@@ -133,6 +134,15 @@ describe('native row and cell type selectors', () => {
     });
   });
 
+  it('should reparse a stringified namespaced row to the same tree', () => {
+    const tree = parse(`${header}:: notion:row #row | x | y | ;;`);
+    const output = stringify(tree, {
+      includes: ['meta', 'reference', 'attributes', 'closing', 'type'],
+    });
+
+    expect(normalize(parse(output).json())).toEqual(normalize(tree.json()));
+  });
+
   it.each([
     `${header}:: notion:item #row | x | y | ;;`,
     `${header}:: notion:item #row | x | y |`,
@@ -145,6 +155,20 @@ describe('native row and cell type selectors', () => {
           'Expected listItem target, found tableRow.',
         ),
       }),
+    );
+  });
+
+  it('should write native row and cell types when types are included', () => {
+    const tree = parse(
+      `${header}:: notion:row #row | :: notion:cell #c x | y |`,
+    );
+
+    expect(
+      stringify(tree, {
+        includes: ['meta', 'reference', 'attributes', 'closing', 'type'],
+      }),
+    ).toContain(
+      ':: notion:row #row\n| :: notion:cell #c x | :: common:cell y |',
     );
   });
 
