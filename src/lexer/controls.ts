@@ -366,10 +366,13 @@ function assertTargetType(
   header: BlockHeader,
   position: SourcePosition,
 ): void {
+  // a native type selector confirms the inferred target under any namespace
   const expected =
-    header.type && (STRUCTURAL_TYPES[header.type] ?? header.type);
+    header.type &&
+    (STRUCTURAL_TYPES[header.type] ??
+      (header.namespace === 'common' ? header.type : undefined));
 
-  if (expected && header.namespace === 'common' && expected !== type) {
+  if (expected && expected !== type) {
     throw new ParseError(
       'MDCX_AST_INVALID',
       `Expected ${expected} target, found ${type}.`,

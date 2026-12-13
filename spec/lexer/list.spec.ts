@@ -333,31 +333,6 @@ describe('one-line item annotations', () => {
     });
   });
 
-  it('should keep a common item selector on a one-line item in its list', () => {
-    const tree = parse('- First\n:: common:item #second - Second ;;').json();
-
-    expect(normalize(tree)).toEqual({
-      type: 'root',
-      children: [
-        {
-          type: 'list',
-          children: [item('First'), { ...item('Second'), ref: 'second' }],
-        },
-      ],
-    });
-  });
-
-  it('should keep a bare item selector on one line as a named block', () => {
-    const tree = parse('- First\n:: item #second - Second ;;').json();
-
-    expect(normalize(tree)).toMatchObject({
-      children: [
-        { type: 'list', children: [item('First')] },
-        { type: 'item', ref: 'second', children: [{ type: 'list' }] },
-      ],
-    });
-  });
-
   it('should reject an annotated item without its terminal closer', () => {
     expect(() => parse('- First\n:: {r: true} #second - Second\n')).toThrow(
       'One-line block annotations require a terminal ;;.',
@@ -378,5 +353,241 @@ describe('one-line item annotations', () => {
     expect(normalize(parse(stringify(tree)).json())).toEqual(
       normalize(tree.json()),
     );
+  });
+});
+
+describe('native item type selectors', () => {
+  it('should annotate a one-line item through a bare item selector', () => {
+    const tree = parse('- First\n:: item #second - Second ;;\n- Third').json();
+
+    expect(normalize(tree)).toEqual({
+      type: 'root',
+      children: [
+        {
+          type: 'list',
+          children: [
+            item('First'),
+            { ...item('Second'), ref: 'second' },
+            item('Third'),
+          ],
+        },
+      ],
+    });
+  });
+
+  it('should annotate an own-line item through a bare item selector', () => {
+    const tree = parse(':: item #first\n- First').json();
+
+    expect(normalize(tree)).toEqual({
+      type: 'root',
+      children: [
+        { type: 'list', children: [{ ...item('First'), ref: 'first' }] },
+      ],
+    });
+  });
+
+  it('should keep a common item selector on a one-line item in its list', () => {
+    const tree = parse('- First\n:: common:item #second - Second ;;').json();
+
+    expect(normalize(tree)).toEqual({
+      type: 'root',
+      children: [
+        {
+          type: 'list',
+          children: [item('First'), { ...item('Second'), ref: 'second' }],
+        },
+      ],
+    });
+  });
+
+  it('should apply a non-common namespace of a one-line item selector to the item', () => {
+    const tree = parse(':: notion:item #first - First ;;').json();
+
+    expect(tree).toMatchObject({
+      children: [
+        {
+          type: 'list',
+          children: [
+            { type: 'listItem', kind: 'notion', form: 'block', ref: 'first' },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('should resolve the namespace of a bare item selector through configuration', () => {
+    const tree = parse(':: item #first - First ;;', {
+      defaultNodeKind: 'notion',
+    }).json();
+
+    expect(tree).toMatchObject({
+      children: [
+        { type: 'list', children: [{ type: 'listItem', kind: 'notion' }] },
+      ],
+    });
+  });
+
+  it('should annotate the first item of an indented body through a bare item selector', () => {
+    const tree = parse(
+      ':: item #first\n  - First\n  - Second\n;; #first',
+    ).json();
+
+    expect(normalize(tree)).toEqual({
+      type: 'root',
+      children: [
+        {
+          type: 'list',
+          children: [{ ...item('First'), ref: 'first' }, item('Second')],
+        },
+      ],
+    });
+  });
+
+  it('should reject a one-line row selector on a list item', () => {
+    expect(() => parse(':: row #x - A ;;')).toThrow(
+      expect.objectContaining({
+        code: 'MDCX_AST_INVALID',
+        message: expect.stringContaining(
+          'Expected tableRow target, found listItem.',
+        ),
+      }),
+    );
+  });
+
+  it('should reject an own-line row selector on a list item', () => {
+    expect(() => parse(':: row #x\n- A')).toThrow(
+      expect.objectContaining({ code: 'MDCX_AST_INVALID' }),
+    );
+  });
+
+  it('should reject a cell selector after a plain item', () => {
+    expect(() => parse('- First\n:: notion:cell #x - A ;;')).toThrow(
+      expect.objectContaining({ code: 'MDCX_AST_INVALID' }),
+    );
+  });
+
+  it('should keep an item selector over an indented thematic break a named construct', () => {
+    const tree = parse(':: notion:item #i\n  * * *').json();
+
+    expect(normalize(tree)).toMatchObject({
+      children: [
+        {
+          type: 'item',
+          kind: 'notion',
+          ref: 'i',
+          children: [{ type: 'thematicBreak' }],
+        },
+      ],
+    });
+  });
+
+  it('should keep an item selector over an indented dash rule a named construct', () => {
+    const tree = parse(':: notion:item #i\n  - - -').json();
+
+    expect(normalize(tree)).toMatchObject({
+      children: [
+        { type: 'item', ref: 'i', children: [{ type: 'thematicBreak' }] },
+      ],
+    });
+  });
+
+  it('should keep a one-line item selector over pipe prose a named construct', () => {
+    const tree = parse(':: notion:item #i | prose ;;').json();
+
+    expect(normalize(tree)).toMatchObject({
+      children: [
+        {
+          type: 'item',
+          ref: 'i',
+          children: [
+            {
+              type: 'paragraph',
+              children: [{ type: 'text', value: '| prose' }],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('should keep an item selector over a multi-block body a named construct', () => {
+    const tree = parse(':: notion:item #i\n  - a\n\n  more text').json();
+
+    expect(normalize(tree)).toMatchObject({
+      children: [
+        {
+          type: 'item',
+          ref: 'i',
+          children: [{ type: 'list' }, { type: 'paragraph' }],
+        },
+      ],
+    });
+  });
+
+  it('should locate the error of a common item selector over a multi-block body', () => {
+    expect(() => parse(':: common:item #i\n  - a\n\n  more text')).toThrow(
+      expect.objectContaining({
+        code: 'MDCX_AST_INVALID',
+        position: { line: 1, column: 1, offset: 0 },
+      }),
+    );
+  });
+
+  it('should locate the error of a one-line annotation without a target', () => {
+    expect(() => parse('x\n\n:: {r: 1} #i ;;')).toThrow(
+      expect.objectContaining({
+        code: 'MDCX_AST_INVALID',
+        position: { line: 3, column: 1, offset: 3 },
+      }),
+    );
+  });
+
+  it('should annotate the header row of a table under a row selector', () => {
+    const tree = parse(':: notion:row #r\n| a |\n| --- |').json();
+
+    expect(tree).toMatchObject({
+      children: [
+        {
+          type: 'table',
+          children: [{ type: 'tableRow', kind: 'notion', ref: 'r' }],
+        },
+      ],
+    });
+  });
+
+  it('should keep an item selector without a body a named construct', () => {
+    const tree = parse(':: callout #c\n  :: notion:item #i').json();
+
+    expect(normalize(tree)).toMatchObject({
+      children: [
+        {
+          type: 'callout',
+          children: [{ type: 'item', kind: 'notion', ref: 'i' }],
+        },
+      ],
+    });
+  });
+
+  it('should keep a row selector over an adjacent heading a named construct', () => {
+    const tree = parse(':: notion:row #r\n## Hi').json();
+
+    expect(normalize(tree)).toMatchObject({
+      children: [{ type: 'row', kind: 'notion', ref: 'r' }],
+    });
+  });
+
+  it('should keep a non-native type selector as a named construct', () => {
+    const tree = parse(':: task #first - First ;;').json();
+
+    expect(normalize(tree)).toMatchObject({
+      children: [
+        {
+          type: 'task',
+          kind: 'custom',
+          ref: 'first',
+          children: [{ type: 'list', children: [item('First')] }],
+        },
+      ],
+    });
   });
 });

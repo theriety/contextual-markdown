@@ -131,13 +131,12 @@ function readItemOpening(
     return null;
   }
 
-  // an own-line header over an indented body annotates the whole list, and a
-  // one-line `item` selector outside `common:` names an application block
+  // an own-line header over an indented body annotates the whole list
   if (
+    !initial &&
     header &&
-    (closer === undefined
-      ? !initial && line.view.text.startsWith(' ')
-      : header.type === 'item' && header.namespace !== 'common')
+    closer === undefined &&
+    line.view.text.startsWith(' ')
   ) {
     return null;
   }

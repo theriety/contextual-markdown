@@ -1,6 +1,7 @@
 import { ParseError } from '#parser/errors';
 
 import { recognizeBlocks } from '../block';
+import { readMarker } from '../container/marker';
 import {
   assertCloser,
   readHeader,
@@ -51,17 +52,11 @@ export function readMdcxBlock(source: BlockSource): BlockResult | null {
   }
 
   const nextText = lines[following]?.view.text ?? '';
-  const inferredStructural =
-    header.type &&
-    STRUCTURAL_TYPES[header.type] &&
-    (rest.startsWith('|') ||
-      (!rest && /^(?:[-+*][ \t]|\d{1,9}[.)][ \t]|\|)/.test(nextText)));
   // a qualified html selector annotates a complete literal target directly;
   // a named html construct whose body is Markdown retains its own children
   const isNamed =
     header.type !== undefined &&
     header.namespace !== 'common' &&
-    !inferredStructural &&
     !(
       header.type === 'html' &&
       readHtmlStart(
@@ -79,9 +74,30 @@ export function readMdcxBlock(source: BlockSource): BlockResult | null {
     return readOneLine(input, namedType);
   }
 
-  return namedType !== undefined
-    ? readNamed(input, namedType)
-    : readInferred(input);
+  return namedType === undefined || opensNativeList(input, namedType)
+    ? readInferred(input)
+    : readNamed(input, namedType);
+}
+
+/**
+ * recognizes an adjacent unindented list under a native type selector
+ * @param input opening context
+ * @param type written selector type
+ * @returns whether the adjacent line opens a list
+ */
+function opensNativeList(input: BlockInput, type: string): boolean {
+  const { lines, index, header } = input;
+  const target = lines[index + 1];
+
+  // the list recognizer decides the target without reading its body, so an
+  // indented body is recognized once by its named owner instead; an adjacent
+  // table row is already owned by the table recognizer
+  return (
+    STRUCTURAL_TYPES[type] !== undefined &&
+    target !== undefined &&
+    !target.view.text.startsWith(' '.repeat(header.indent + 2)) &&
+    readMarker(target.view.text) !== null
+  );
 }
 
 /**
@@ -111,6 +127,7 @@ function readOneLine(
 
   if (
     namedType !== undefined &&
+    !isNativeTarget(header, events) &&
     !(
       header.type === 'html' &&
       events.length === 1 &&
@@ -132,6 +149,7 @@ function readOneLine(
     throw new ParseError(
       'MDCX_AST_INVALID',
       'One-line annotation must contain one complete target.',
+      context.locate(line.view.mapOffset(0), line.end).start,
     );
   }
 
@@ -183,6 +201,19 @@ function readNamed(input: BlockInput, type: string): BlockResult {
   }
   const children = recognizeBlocks(owned.body, context);
   const end = consumeCloser(input, owned.end);
+  const [child] = children;
+
+  if (child && isNativeTarget(header, children)) {
+    return {
+      event: {
+        ...annotateTarget(child, input),
+        body: child.view,
+        selector: header.type,
+        view: getExtent(lines, index, end),
+      },
+      next: end,
+    };
+  }
 
   return {
     event: {
@@ -198,6 +229,28 @@ function readNamed(input: BlockInput, type: string): BlockResult {
     },
     next: end,
   };
+}
+
+/**
+ * tests whether a native type selector owns a recognized native target
+ * @param header opening selectors
+ * @param events recognized target blocks
+ * @returns whether the single target is a list or table the selector annotates
+ */
+function isNativeTarget(
+  header: BlockHeader,
+  events: readonly BlockEvent[],
+): boolean {
+  const [target] = events;
+
+  // a list or table holds the item, row or cell such a selector confirms;
+  // every other target leaves the selector naming an application construct
+  return (
+    header.type !== undefined &&
+    STRUCTURAL_TYPES[header.type] !== undefined &&
+    events.length === 1 &&
+    (target?.type === 'list' || target?.type === 'table')
+  );
 }
 
 /**

@@ -94,6 +94,7 @@ function readInferredBody(input: BlockInput): InferredBody {
     throw new ParseError(
       'MDCX_AST_INVALID',
       'Native annotation body must contain one complete target.',
+      context.locate(input.line.view.mapOffset(0), input.line.end).start,
     );
   }
 
@@ -261,19 +262,35 @@ export function annotateTarget(
   const expected =
     header.type && (STRUCTURAL_TYPES[header.type] ?? header.type);
 
+  const isStructural =
+    !!expected && Object.values(STRUCTURAL_TYPES).includes(expected);
+
+  // a structural selector targets the first item of a list or the first row
+  // of a table, which it confirms or conflicts with; a bare header targets the
+  // first item of a list
   if (
-    isListEvent(event) &&
-    (expected === 'listItem' || (!expected && !header.namespace))
+    (isListEvent(event) &&
+      (isStructural || (!expected && !header.namespace))) ||
+    (isTableEvent(event) && isStructural)
   ) {
     return {
       ...event,
-      children: event.children.map((item, index) =>
-        index === 0
-          ? annotateEvent(item, { ...header, type: undefined }, context)
-          : item,
+      children: event.children.map((child, index) =>
+        index === 0 ? annotateEvent(child, header, context) : child,
       ),
     };
   }
 
   return annotateEvent(event, header, context);
+}
+
+/**
+ * narrows a table event whose rows are present
+ * @param event candidate syntax event
+ * @returns whether the event is a table with its row collection
+ */
+function isTableEvent(
+  event: BlockEvent,
+): event is BlockEvent & { children: BlockEvent[] } {
+  return event.type === 'table' && event.children !== undefined;
 }
