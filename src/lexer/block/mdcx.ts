@@ -171,6 +171,7 @@ function readNamed(input: BlockInput, type: string): BlockResult {
         type,
         isCustom: true,
         body: target.view,
+        children: recognizeBlocks([target], context),
         selector: header.type,
         namespace: header.namespace,
         attributes: header.attributes,

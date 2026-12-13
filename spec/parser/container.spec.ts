@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parse } from '#parse';
+import { normalize } from '#tree';
 
 describe('Markdown and MDCX container boundaries', () => {
   it('should annotate an indented item target without inventing a nested list', () => {
@@ -129,6 +130,55 @@ describe('Markdown and MDCX container boundaries', () => {
       expect(() => parse(':: #group\n  one\n\n  ---\n\n  two')).toThrow(
         expect.objectContaining({ code: 'MDCX_AST_INVALID' }),
       );
+    });
+  });
+});
+
+describe('named block adjacent bodies', () => {
+  it('should keep an adjacent heading as the body of a named block', () => {
+    expect(normalize(parse(':: item #i\n## Hi').json())).toEqual({
+      type: 'root',
+      children: [
+        {
+          type: 'item',
+          kind: 'custom',
+          form: 'block',
+          ref: 'i',
+          children: [
+            {
+              type: 'heading',
+              depth: 2,
+              children: [{ type: 'text', value: 'Hi' }],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('should keep an adjacent paragraph line as the body of a named block', () => {
+    expect(
+      normalize(parse(':: notion:callout #c\nSome *text*\n;; #c').json()),
+    ).toMatchObject({
+      children: [
+        {
+          type: 'callout',
+          kind: 'notion',
+          ref: 'c',
+          children: [
+            {
+              type: 'paragraph',
+              children: [
+                { type: 'text', value: 'Some ' },
+                {
+                  type: 'emphasis',
+                  children: [{ type: 'text', value: 'text' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
     });
   });
 });
