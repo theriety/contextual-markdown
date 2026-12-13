@@ -1,7 +1,7 @@
 import { stringifyAnnotationMapping } from '#parser/annotation';
 
 import { indent } from './indentation';
-import { hasSelectedMetadata, writesType } from './metadata';
+import { hasSelectedMetadata, writesBareType, writesKind } from './metadata';
 
 import type { MdcxNode } from '#types';
 
@@ -31,9 +31,7 @@ export function formatInlineAnnotation(params: BlockAnnotationParams): string {
   if (!hasSelectedMetadata(node, context)) {
     return body;
   }
-  const selector = writesType(node, context)
-    ? `${node.kind ?? 'common'}:${isNamed ? node.type : ''}`
-    : '';
+  const selector = formatSelector(node, context, isNamed ? node.type : '');
 
   return `:${selector}[${body}]${formatAnnotationSuffix(node, false, context)}`;
 }
@@ -57,9 +55,11 @@ export function formatLineAnnotation(
     return body;
   }
   // a namespace-only header ends a table, so rows and cells name their type
-  const selector = writesType(node, context)
-    ? ` ${node.kind ?? 'common'}:${node.type === 'tableRow' ? 'row' : 'cell'}`
-    : '';
+  const selector = formatSelector(
+    node,
+    context,
+    node.type === 'tableRow' ? 'row' : 'cell',
+  );
   const closing =
     context.includes.includes('closing') && context.closingMarkers === 'all'
       ? ' ;;'
@@ -69,9 +69,11 @@ export function formatLineAnnotation(
 
   // MDCX annotates a row on a structural line preceding its body; cells and
   // the CommonMark profile keep the inline annotation form
+  const header = selector === '' ? '::' : `:: ${selector}`;
+
   return context.profile === 'commonmark' || node.type === 'tableCell'
-    ? `::${selector}${suffix} ${body}${closing}`
-    : `::${selector}${suffix}\n${body}${closing}`;
+    ? `${header}${suffix} ${body}${closing}`
+    : `${header}${suffix}\n${body}${closing}`;
 }
 
 /**
@@ -86,13 +88,14 @@ export function formatBlockAnnotation(params: BlockAnnotationParams): string {
     return body;
   }
 
-  const hasType = writesType(node, params.context);
   const isHtml = !isNamed && node.type === 'html';
   const classification =
     isNamed || isHtml ? node.type : (STRUCTURAL_SELECTORS.get(node.type) ?? '');
-  const selector = hasType ? ` ${node.kind ?? 'common'}:${classification}` : '';
+  const selector = formatSelector(node, params.context, classification);
+  const hasType = selector !== '';
+  const header = hasType ? `:: ${selector}` : '::';
   const lines = [
-    `::${selector}${formatAnnotationSuffix(node, true, params.context)}`,
+    `${header}${formatAnnotationSuffix(node, true, params.context)}`,
   ];
 
   if (body !== '') {
@@ -177,4 +180,24 @@ function formatReferenceSuffix(node: MdcxNode<string>, prefix = ''): string {
  */
 function isControlLine(line: string): boolean {
   return /^(?::: |;;)/u.test(line);
+}
+
+/**
+ * writes a node's selector: `kind:type`, the type alone when the reader's
+ * default kind supplies the kind, or nothing
+ * @param node semantic node
+ * @param context inclusion policy
+ * @param classification type written after the kind, empty for an inferred type
+ * @returns selector source without surrounding spaces
+ */
+function formatSelector(
+  node: MdcxNode<string>,
+  context: WriterContext,
+  classification: string,
+): string {
+  if (writesKind(node, context)) {
+    return `${node.kind ?? 'common'}:${classification}`;
+  }
+
+  return writesBareType(node, context) ? classification : '';
 }

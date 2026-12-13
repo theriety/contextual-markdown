@@ -128,6 +128,8 @@ describe('writer representability', () => {
     { legacy: true },
     { profile: 'unsupported' },
     { closingMarkers: 'unsupported' },
+    { defaultNodeKind: 'not a kind' },
+    { defaultNodeKind: 1 },
   ])('should reject unsupported runtime options %j', (options) => {
     expect(() =>
       stringify({ type: 'root', children: [] }, options as StringifyOptions),

@@ -10,7 +10,12 @@ import { StringifyError } from './errors';
 
 import { indent } from './indentation';
 import { writeInline } from './inline';
-import { hasMetadata, omitInferredAttributes, writesType } from './metadata';
+import {
+  hasMetadata,
+  isEmptyApplication,
+  omitInferredAttributes,
+  writesType,
+} from './metadata';
 import {
   formatAssociationLabel,
   formatDestination,
@@ -89,13 +94,7 @@ export function stringifyBlock(
     });
   }
 
-  const isEmptyApplicationParagraph =
-    (node.kind ?? 'common') !== 'common' &&
-    node.type === 'paragraph' &&
-    'children' in node &&
-    node.children.length === 0;
-
-  if (isEmptyApplicationParagraph) {
+  if (node.type === 'paragraph' && isEmptyApplication(node)) {
     if (context.profile === 'commonmark') {
       throw new StringifyError(
         'CommonMark cannot represent application blocks.',
@@ -179,7 +178,11 @@ function writeMarkdownBlock(
 ): string {
   switch (node.type) {
     case 'paragraph': {
-      const body = writeInline(node.children, context);
+      const body = writeInline(node.children, {
+        ...context,
+        isInParagraph: true,
+        isAtParagraphStart: true,
+      });
 
       if (
         body === '' &&

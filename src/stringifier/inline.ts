@@ -9,17 +9,24 @@ import { findDelimiter } from './delimiter';
 import { StringifyError } from './errors';
 import { selectFormattingMarker, writePlainText } from './inline/formatting';
 import {
+  findOpener,
   hasMatchingFormattingContent,
   writeReference,
 } from './inline/reference';
-import { hasMetadata, hasSelectedMetadata, writesEveryType } from './metadata';
+import {
+  hasMetadata,
+  hasSelectedMetadata,
+  isEmptyApplication,
+  writesEveryType,
+} from './metadata';
 import { formatDestination, formatResourceTitle } from './resource';
-import { escapeText } from './text';
+import { escapePlainText, escapeText } from './text';
 
 import type { MarkdownShape } from '#tree/validation';
 
 import type { MdcxPhrasingContent } from '#types';
 
+import type { ReferenceLink } from './inline/reference';
 import type { StringifyOptions, WriterContext } from './types';
 
 const FORMATTING_CANDIDATE_COUNT = 4;
@@ -47,13 +54,15 @@ export function stringifyInlineContent<A extends string>(
 /**
  * renders validated phrasing without flattening formatting or rich labels
  * @param nodes ordered phrasing children
- * @param context output configuration
+ * @param writerContext output configuration
  * @returns inline Markdown and MDCX source
  */
 export function writeInline(
   nodes: ReadonlyArray<MdcxPhrasingContent<string>>,
-  context: WriterContext,
+  writerContext: WriterContext,
 ): string {
+  const context = { ...writerContext, isInPhrasing: true };
+
   if (
     (context.profile !== 'commonmark' && hasAnnotatedContent(nodes, context)) ||
     context.formattingCandidate !== undefined
@@ -118,6 +127,21 @@ function hasNestedEmphasis(node: MdcxPhrasingContent<string>): boolean {
 }
 
 /**
+ * checks whether a literal line break may stand beside a node: a hard break
+ * already ends the line, and HTML or a code span fenced by a backtick run
+ * would open a block at the start of a line
+ * @param node phrasing node next to the line break
+ * @returns whether the line break may be written literally
+ */
+function allowsLineBreakBeside(node: MdcxPhrasingContent<string>): boolean {
+  return !(
+    node.type === 'break' ||
+    node.type === 'html' ||
+    (node.type === 'inlineCode' && 'value' in node && node.value.includes('``'))
+  );
+}
+
+/**
  * constructs one bounded delimiter candidate with distinct adjacent marker runs
  * @param nodes ordered phrasing nodes
  * @param context candidate marker selection and output configuration
@@ -129,7 +153,26 @@ function writeInlineSequence(
 ): string {
   const parts: string[] = [];
   let text = '';
+  let previous: MdcxPhrasingContent<string> | undefined;
+  // a shortcut reference opening a paragraph reads with a following `:` as a definition
+  let opener: ReferenceLink | undefined;
   let previousMarker: '*' | '_' | undefined;
+  const flush = (next?: MdcxPhrasingContent<string>): void => {
+    if (text === '') {
+      return;
+    }
+
+    parts.push(
+      context.isInReferenceLabel
+        ? formatReferenceText(text)
+        : writePlainText(text, context, {
+            leading: previous !== undefined && allowsLineBreakBeside(previous),
+            trailing: next !== undefined && allowsLineBreakBeside(next),
+            isAfterLabel: previous?.type === 'linkReference',
+          }),
+    );
+    text = '';
+  };
 
   for (const node of nodes) {
     if (
@@ -144,28 +187,28 @@ function writeInlineSequence(
       continue;
     }
 
-    if (text !== '') {
-      parts.push(
-        context.isInReferenceLabel
-          ? formatReferenceText(text)
-          : writePlainText(text, context),
+    flush(node);
+    previous = node;
+    previousMarker = selectFormattingMarker(node, context, previousMarker);
+    const nodeContext = {
+      ...context,
+      isAtParagraphStart: false,
+      formattingMarker: previousMarker,
+    };
+    const source = writeInlineNode(node, nodeContext);
+
+    if (opener !== undefined && parts.length === 1 && source.startsWith(':')) {
+      parts[0] = writeInlineNode(
+        { ...opener, referenceType: 'collapsed' },
+        nodeContext,
       );
-      text = '';
     }
 
-    previousMarker = selectFormattingMarker(node, context, previousMarker);
-    parts.push(
-      writeInlineNode(node, { ...context, formattingMarker: previousMarker }),
-    );
+    opener = parts.length === 0 ? findOpener(node, source, context) : undefined;
+    parts.push(source);
   }
 
-  if (text !== '') {
-    parts.push(
-      context.isInReferenceLabel
-        ? formatReferenceText(text)
-        : writePlainText(text, context),
-    );
-  }
+  flush();
 
   return parts.join('');
 }
@@ -180,20 +223,18 @@ function writeInlineNode(
   node: MdcxPhrasingContent<string>,
   context: WriterContext,
 ): string {
-  const isEmptyApplication =
-    (node.kind ?? 'common') !== 'common' &&
-    ['emphasis', 'strong', 'delete'].includes(node.type) &&
-    'children' in node &&
-    node.children.length === 0;
-
-  if (!isMarkdownShape(node) || isEmptyApplication) {
+  if (!isMarkdownShape(node) || isEmptyApplication(node)) {
     if (context.profile === 'commonmark') {
       throw new StringifyError(
         'CommonMark cannot represent application inline constructs.',
       );
     }
 
-    const body = writeInline(node.children, context);
+    // a named inline node's label keeps to one line
+    const body = writeInline(node.children, {
+      ...context,
+      isInParagraph: false,
+    });
 
     return formatInlineAnnotation({ node, body, context, isNamed: true });
   }
@@ -232,7 +273,7 @@ function writeMarkdownInline(
         );
       }
 
-      return escapeText(node.value);
+      return escapePlainText(node.value);
     case 'inlineCode':
       return writeCodeSpan(
         context.isInTable

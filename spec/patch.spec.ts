@@ -592,7 +592,7 @@ describe('fn:patch', () => {
         },
       ]);
 
-      expect(result.source).toBe('# T\n\nFresh\\.\n\nAgain\\.\n');
+      expect(result.source).toBe('# T\n\nFresh.\n\nAgain.\n');
     });
 
     it('should remove a block with the blank lines that follow it', () => {
@@ -3567,7 +3567,7 @@ describe('fn:patch', () => {
       expect(result.source).toBe(
         board.replace(
           /:: state:card \{status: open, points: 3\} #card-a\n[^\n]*/,
-          ':: state:card #card-x\n    Review **fixtures** and :[notes]{ seen: true }\\.',
+          ':: state:card #card-x\n    Review **fixtures** and :[notes]{ seen: true }.',
         ),
       );
     });
@@ -3717,7 +3717,7 @@ describe('fn:patch', () => {
             content: 'Y.',
           },
         ]).source,
-      ).toBe('A.\n\nX\\.\n\nB.\n\nC.\n\nY.\n');
+      ).toBe('A.\n\nX.\n\nB.\n\nC.\n\nY.\n');
       expect(
         patch(source, [
           {

@@ -100,11 +100,20 @@ export function resolveNodeKind(
 }
 
 /**
+ * checks a namespace against the selector identifier grammar
+ * @param value semantic value to inspect
+ * @returns whether the value names a namespace
+ */
+export function isNodeKind(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(value);
+}
+
+/**
  * validates a namespace using the selector identifier grammar
  * @param value semantic value to inspect
  */
 export function validateNodeKind(value: unknown): asserts value is string {
-  if (typeof value !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(value)) {
+  if (!isNodeKind(value)) {
     throw new ParseError(
       'MDCX_NAMESPACE_INVALID',
       'Namespace must be a nonempty selector identifier.',

@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { toRoot } from '#mdcx';
 import { parse } from '#parse';
+import { isMarkdownShape } from '#tree';
 
 import type { MdcxNode, MdcxFlowContent } from '#types';
 
@@ -39,32 +40,119 @@ export function hasSelectedMetadata(
 }
 
 /**
- * checks whether a node's classification is written
+ * checks whether a node's classification is written, in full or as its type alone
  * @param node semantic node
- * @param node.kind namespace that classifies the node, `common` when absent
  * @param context inclusion policy
- * @returns whether `type` is included and selects the node
+ * @returns whether the node's annotation carries a selector
  */
 export function writesType(
-  node: { readonly kind?: string },
+  node: MdcxNode<string>,
+  context: WriterContext,
+): boolean {
+  return writesKind(node, context) || writesBareType(node, context);
+}
+
+/**
+ * checks whether a node's kind is written, which a reader cannot assign back
+ * @param node semantic node
+ * @param context inclusion policy
+ * @returns whether `type` is included and the node's kind differs from the kind a reader assigns it
+ */
+export function writesKind(
+  node: MdcxNode<string>,
   context: WriterContext,
 ): boolean {
   return (
     context.includes.includes('type') &&
-    (context.isClassified?.(node.kind ?? 'common') ?? true)
+    (node.kind ?? 'common') !== readsKind(node, context)
   );
 }
 
 /**
+ * checks whether a node whose kind a reader assigns back still needs its type
+ * written, which holds for a node written in its named form, as no Markdown
+ * body expresses its type
+ * @param node semantic node
+ * @param context inclusion policy
+ * @returns whether the selector is the bare type
+ */
+export function writesBareType(
+  node: MdcxNode<string>,
+  context: WriterContext,
+): boolean {
+  return (
+    context.includes.includes('type') &&
+    (node.kind ?? 'common') === readsKind(node, context) &&
+    isNamedForm(node)
+  );
+}
+
+/**
+ * checks whether a node is written in its named form, `::type` or
+ * `:type[...]`, because its body is not a Markdown shape or is an empty
+ * application paragraph or formatting run that Markdown cannot write
+ * @param node semantic node
+ * @returns whether the written form names the node's type
+ */
+export function isNamedForm(node: MdcxNode<string>): boolean {
+  return !isMarkdownShape(node) || isEmptyApplication(node);
+}
+
+/**
+ * checks for an application paragraph or formatting run without children,
+ * which has no Markdown form
+ * @param node semantic node
+ * @returns whether the node is an empty application paragraph, emphasis, strong or delete
+ */
+export function isEmptyApplication<N extends MdcxNode<string>>(
+  node: N,
+): node is Extract<N, { children: unknown }> {
+  return (
+    (node.kind ?? 'common') !== 'common' &&
+    ['paragraph', 'emphasis', 'strong', 'delete'].includes(node.type) &&
+    'children' in node &&
+    node.children.length === 0
+  );
+}
+
+/**
+ * finds the kind a reader parsing with the writer's default kind assigns a
+ * node written without its kind: the default for a block, and for phrasing
+ * only when an annotation or its named form marks it, as unannotated
+ * phrasing stays `common`
+ * @param node semantic node
+ * @param context inclusion policy and whether the node is phrasing
+ * @returns the assigned kind, or nothing when no default kind is set
+ */
+function readsKind(
+  node: MdcxNode<string>,
+  context: WriterContext,
+): string | undefined {
+  const { defaultNodeKind, includes } = context;
+
+  if (defaultNodeKind === undefined || !context.isInPhrasing) {
+    return defaultNodeKind;
+  }
+
+  const isAnnotated =
+    (includes.includes('reference') && node.ref !== undefined) ||
+    (includes.includes('attributes') &&
+      Object.keys(node.attributes ?? {}).length > 0) ||
+    isNamedForm(node);
+
+  return isAnnotated ? defaultNodeKind : 'common';
+}
+
+/**
  * checks whether every node's classification is written, which selects the
- * explicit source forms that keep each node apart; with only some nodes
- * classified, the rest keep their plain forms
+ * explicit source forms that keep each node apart; with a default kind, the
+ * nodes of that kind keep their plain forms
  * @param context inclusion policy
  * @returns whether `type` is included for every node
  */
 export function writesEveryType(context: WriterContext): boolean {
   return (
-    context.includes.includes('type') && context.isClassified === undefined
+    context.includes.includes('type') && context.defaultNodeKind === undefined
   );
 }
 

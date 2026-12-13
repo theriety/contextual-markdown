@@ -1,8 +1,9 @@
 import { writesEveryType } from '../metadata';
-import { escapeText } from '../text';
+import { escapePlainText } from '../text';
 
 import type { MdcxPhrasingContent } from '#types';
 
+import type { TextNeighbours } from '../text';
 import type { WriterContext } from '../types';
 
 /**
@@ -35,16 +36,28 @@ export function selectFormattingMarker(
  * keeps text edges punctuation-like so underscore delimiters remain eligible
  * @param value semantic text run
  * @param context active native candidate
+ * @param neighbours whether inline content precedes and follows the run on its lines, and whether a reference label precedes it
  * @returns escaped source retaining every decoded character
  */
-export function writePlainText(value: string, context: WriterContext): string {
+export function writePlainText(
+  value: string,
+  context: WriterContext,
+  neighbours: TextNeighbours,
+): string {
+  const { isAfterLabel, ...edges } = neighbours;
+  const lineBreaks = context.isInParagraph ? edges : undefined;
+
   if (context.profile !== 'commonmark') {
-    return escapeText(value, !writesEveryType(context));
+    return escapePlainText(value, {
+      preserveSpaces: !writesEveryType(context),
+      lineBreaks,
+      isAfterLabel,
+    });
   }
   if (context.formattingCandidate === 0 || context.formattingCandidate === 1) {
-    return escapeText(value);
+    return escapePlainText(value, { lineBreaks, isAfterLabel });
   }
-  const escaped = escapeText(value);
+  const escaped = escapePlainText(value, { lineBreaks, isAfterLabel });
 
   return escaped.replace(
     /^[A-Za-z0-9]|[A-Za-z0-9]$/g,
