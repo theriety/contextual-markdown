@@ -1,0 +1,28 @@
+---
+kind: state
+type: board
+title: Lease board
+currentTask: T1
+---
+# Board
+
+## Tasks
+
+:: state:task {status: open, owner: Bob Smith} #T1
+  ## Add search
+
+  The lease must be held before writing.
+
+  Free it after the `lease` check passes.
+
+:: state:task {status: open, owner: alice, dependsOn: [T1], acceptance: [goal.mdcx#sc-1]} #T2
+  ## Wire state_find
+
+  Builds on [search](#T1) and [the goal](goal.mdcx#sc-1).
+
+  | Task | Note |
+  | --- | --- |
+  | T3 | lease renewal |
+
+:: state:note {topic: Release, evidence: ["#T2"], color: "#fff"} #N1
+  Releases are weekly.

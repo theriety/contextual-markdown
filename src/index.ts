@@ -44,6 +44,12 @@ export type {
   InclusionCondition,
   PresenceCondition,
   NegatedCondition,
+  TextCondition,
+  AttributePredicate,
+  TextPattern,
+  TextQuery,
+  RefersTo,
+  Reference,
   NodeMatch,
 } from '#selector/types';
 

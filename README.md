@@ -397,25 +397,31 @@ The default is `['meta', 'reference', 'attributes', 'closing']`. `meta` controls
 
 ### Selecting nodes
 
-`select(doc, query)` returns `NodeMatch<A>[]`: one `{ node, path, range }` per matching node occurrence, unique and in document order. `node` is a read-only view, `path` alternates `children` and indexes like validation and diff paths, and `range` is the node's original source extent; the `range` key is omitted for nodes built without positions. Block nodes, inline annotations, and the document root are matched alike; a block's range spans its `::` header through its closer, and an inline annotation's range spans `:kind:type[...]{...}#ref`. Line numbers are never a criterion.
+`select(doc, query)` returns `NodeMatch<A>[]`: one `{ node, path, range, references }` per matching node occurrence, unique and in document order. `node` is a read-only view, `path` alternates `children` and indexes like validation and diff paths, and `range` is the node's original source extent; the `range` key is omitted for nodes built without positions. Block nodes, inline annotations, and the document root are matched alike; a block's range spans its `::` header through its closer, and an inline annotation's range spans `:kind:type[...]{...}#ref`. Line numbers are never a criterion. `references` lists the refs the node points at, as `{ ref, document?, via, attribute? }`: first those its attributes hold (`via: 'attribute'`), then the links in a paragraph's, heading's, or table cell's own text (`via: 'link'`). An attribute string counts when it is a ref the document carries, `#ref`, or `file.mdcx#ref`; a link counts when its URL is `#ref` or `file.mdcx#ref`, not a URL with a scheme. `document` is the part before `#`, absent for the same document.
 
 Every `NodeQuery` field given must hold. A malformed query, such as an unknown field, an unqualified selector, or a condition with no or several operators, throws `TypeError`.
 
-| Field     | Matches                                                                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node`    | Any of one or more `kind:type` selectors, as in schemas (`state:task`, `common:heading`, `acme:*`)                                             |
-| `ref`     | Any of one or more references, in every namespace; add `node` to narrow to one                                                                |
-| `span`    | `{ from, to }`: the run of siblings from one referenced node through another, resolved among nodes matching `node` when it is given           |
-| `where`   | Per attribute: a scalar for equality, or exactly one of `{ equals }`, `{ in: [...] }`, `{ includes }`, `{ exists: boolean }`, `{ not }`        |
-| `section` | A heading and the siblings it owns: `'Tasks'` at any level, a heading path `{ path: ['Plan', 'Tasks'] }`, or a list of either                  |
-| `row`     | Native table rows whose first cell's text is any of the given values                                                                         |
-| `within`  | Nodes matching a nested query, or descending from one                                                                                         |
-| `axis`    | Returns the `parent`, `children`, or `siblings` of each match instead, or a list of these merged in document order                           |
+| Field      | Matches                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node`     | Any of one or more `kind:type` selectors, as in schemas (`state:task`, `common:heading`, `acme:*`)                                                                              |
+| `ref`      | Any of one or more references, in every namespace; add `node` to narrow to one                                                                                                  |
+| `span`     | `{ from, to }`: the run of siblings from one referenced node through another, resolved among nodes matching `node` when it is given                                             |
+| `where`    | Per attribute: a scalar for equality, a function of the value, or exactly one of `{ equals }`, `{ in: [...] }`, `{ includes }`, `{ matches }`, `{ exists: boolean }`, `{ not }` |
+| `text`     | Blocks whose own text holds a pattern: a string, a `RegExp`, a list of either, or `{ pattern, ignoreCase?, wholeWord? }`                                                        |
+| `refersTo` | Nodes whose `references` include a ref, or any of a list; `{ ref, document?, attributes? }` also requires the ref's document and names the attributes to read as refs           |
+| `section`  | A heading and the siblings it owns: `'Tasks'` at any level, a heading path `{ path: ['Plan', 'Tasks'] }`, or a list of either                                                   |
+| `row`      | Native table rows whose first cell's text is any of the given values                                                                                                            |
+| `within`   | Nodes matching a nested query, or descending from one                                                                                                                           |
+| `axis`     | Returns the `parent`, `children`, or `siblings` of each match instead, or a list of these merged in document order                                                              |
 
 - `equals` and `in` compare JSON values deeply, ignoring key order; `includes` holds when an array attribute contains an equal element. An absent attribute equals nothing, not even `null`, and satisfies every `not`.
 - A span is a sibling run, so its source extent is one contiguous slice. It throws `RangeError` when an end's reference is carried by several candidate nodes, when the ends are not siblings, or when the end precedes the start; a missing end matches nothing.
 - A heading path is an unbroken chain: each heading must directly enclose the next, so a path cannot skip a level. It may start at any level, and it reaches headings inside blocks that a section owns.
 - `siblings` excludes only the node it was taken from, so other matches among those siblings are returned.
+- A block's own text is a paragraph's, heading's, or table cell's text, code spans and inline math included, with a hard break read as a line break; a code or math block's own text is its value. Link URLs and annotation syntax are never text, and a nested block's text belongs to that block, not its container.
+- A string pattern ignores case unless `ignoreCase: false`, and a run of whitespace in it matches any run of whitespace, line breaks included. A `RegExp` keeps its flags unless `ignoreCase` is given. `wholeWord` requires a letter, digit, or `_` on neither side; for a `RegExp` without the `u` or `v` flag, letters and digits are ASCII only.
+- `{ matches }` takes a text pattern and holds when any string of the attribute value, or of its array elements, holds it. A function is called with the value, or `undefined` for an absent attribute.
+- `refersTo` with `attributes` reads every string of those attributes as a ref, `#ref`, or `file.mdcx#ref`, whether the document carries it or not; without it, every attribute is read and only refs the document carries count.
 
 ```ts
 select(doc, { node: 'state:task', where: { status: { not: 'done' } } });

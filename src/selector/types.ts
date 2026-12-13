@@ -30,6 +30,33 @@ export interface NodeQuery {
   readonly within?: NodeQuery;
   /** neighbours to return instead of the matching nodes themselves, merged in document order */
   readonly axis?: QueryAxis | readonly QueryAxis[];
+  /** words in a block's own text: a paragraph, heading or table cell, or a code block's value */
+  readonly text?: TextPattern | TextQuery;
+  /** refs, any of which the node points at through a link in its own text or an attribute */
+  readonly refersTo?: string | readonly string[] | RefersTo;
+}
+
+/** text to find: a string matched literally, a regular expression, or any one of several */
+export type TextPattern = string | RegExp | ReadonlyArray<string | RegExp>;
+
+/** text to find, with matching options */
+export interface TextQuery {
+  /** text to find */
+  readonly pattern: TextPattern;
+  /** whether case is ignored; strings ignore it unless this is false, and a regular expression keeps its own flag unless this is given */
+  readonly ignoreCase?: boolean;
+  /** whether a match must stand as a whole word */
+  readonly wholeWord?: boolean;
+}
+
+/** refs to find pointed at, with where they must be named */
+export interface RefersTo {
+  /** refs pointed at; any one is enough */
+  readonly ref: string | readonly string[];
+  /** document a reference must name, as written before its `#`; any document when omitted */
+  readonly document?: string;
+  /** attributes whose strings are all read as refs, in place of attributes naming refs the document carries */
+  readonly attributes?: readonly string[];
 }
 
 /** inclusive sibling run between two references */
@@ -65,7 +92,9 @@ export type AttributeCondition =
   | MembershipCondition
   | InclusionCondition
   | PresenceCondition
-  | NegatedCondition;
+  | NegatedCondition
+  | TextCondition
+  | AttributePredicate;
 
 /** holds when the attribute is present and deeply equal to the value */
 export interface EqualityCondition {
@@ -97,6 +126,29 @@ export interface NegatedCondition {
   readonly not: AttributeCondition;
 }
 
+/** holds when the attribute is a string, or an array of strings, holding the text */
+export interface TextCondition {
+  /** text to find */
+  readonly matches: TextPattern | TextQuery;
+}
+
+/** the caller's own attribute test, given the value or undefined when the attribute is absent */
+export type AttributePredicate = (
+  value: ReadonlyJsonValue | undefined,
+) => boolean;
+
+/** a ref a node points at */
+export interface Reference {
+  /** the ref pointed at */
+  readonly ref: string;
+  /** the document named before the ref's `#`; absent for a ref in the same document */
+  readonly document?: string;
+  /** whether a link in the node's own text or one of its attributes names the ref */
+  readonly via: 'link' | 'attribute';
+  /** the attribute naming the ref, when via is `attribute` */
+  readonly attribute?: string;
+}
+
 /**
  * one node chosen by a query, addressable by `patch` through its path and range
  * @template A application namespaces the document may use
@@ -108,6 +160,8 @@ export interface NodeMatch<A extends string = string> {
   readonly path: NodePath;
   /** original source extent; the key is omitted when the tree was built without positions */
   readonly range?: SourceRange;
+  /** refs the node points at, in attribute order and then in text order */
+  readonly references: readonly Reference[];
 }
 
 /** a document node indexed with its position for query evaluation */
