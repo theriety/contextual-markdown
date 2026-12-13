@@ -8,6 +8,8 @@ export { parse } from '#parse';
 
 export { patch } from '#patch';
 
+export { search } from '#search';
+
 export { select } from '#select';
 
 export { ParseError } from '#parser/errors';
@@ -60,6 +62,8 @@ export type {
   Reference,
   NodeMatch,
 } from '#selector/types';
+
+export type { SearchSource, SearchQuery, SearchOptions } from '#searcher/types';
 
 export type {
   PatchTarget,
