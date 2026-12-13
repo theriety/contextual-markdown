@@ -110,4 +110,17 @@ describe('fn:stringify', () => {
       normalize(parse(source, { defaultNodeKind: 'notion' }).json()),
     ).toEqual(normalize(ast));
   });
+
+  it('should write native row and cell types when types are included', () => {
+    const source =
+      '| A | B |\n| --- | --- |\n:: common: #row | :: common: #cell x | y |';
+
+    expect(
+      stringify(parse(source), {
+        includes: ['meta', 'reference', 'attributes', 'closing', 'type'],
+      }),
+    ).toContain(
+      ':: common:row #row\n| :: common:cell #cell x | :: common:cell y |',
+    );
+  });
 });

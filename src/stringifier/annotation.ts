@@ -56,8 +56,9 @@ export function formatLineAnnotation(
   if (!hasSelectedMetadata(node, context)) {
     return body;
   }
+  // a namespace-only header ends a table, so rows and cells name their type
   const selector = context.includes.includes('type')
-    ? ` ${node.kind ?? 'common'}:`
+    ? ` ${node.kind ?? 'common'}:${node.type === 'tableRow' ? 'row' : 'cell'}`
     : '';
   const closing =
     context.includes.includes('closing') && context.closingMarkers === 'all'

@@ -9,7 +9,6 @@ import { readFence, readHtmlStart, readHtml } from './block/opaque';
 import { readTable } from './block/table';
 import { readList, readQuote } from './container';
 import { readDefinition } from './definition';
-import { joinViews } from './source';
 
 import { trimSpace } from './whitespace';
 
@@ -74,7 +73,7 @@ export function recognizeBlocks(
       index = block.next;
     }
 
-    return groupItems(events);
+    return events;
   } finally {
     context.budget.leave();
   }
@@ -216,38 +215,6 @@ function discardOrphan(line: SourceLine, context: SourceContext): boolean {
     'Closing marker has no owning block.',
     range.start,
   );
-}
-
-/**
- * joins item-only annotation events without splitting the owning list
- * @param events resolved block syntax events
- * @returns grouped block events
- */
-function groupItems(events: readonly BlockEvent[]): BlockEvent[] {
-  const grouped: BlockEvent[] = [];
-
-  for (const event of events) {
-    const previous = grouped.at(-1);
-
-    if (
-      isListEvent(previous) &&
-      previous.shouldMergeList &&
-      isListEvent(event) &&
-      previous.listMarker === event.listMarker
-    ) {
-      grouped[grouped.length - 1] = {
-        ...previous,
-        children: [...previous.children, ...event.children],
-        spread: Boolean(previous.spread) || Boolean(event.spread),
-        view: joinViews([previous.view, event.view]),
-        shouldMergeList: event.shouldMergeList,
-      };
-    } else {
-      grouped.push(event);
-    }
-  }
-
-  return grouped;
 }
 
 /**

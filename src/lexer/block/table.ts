@@ -1,4 +1,5 @@
 import { skipInlineOpaque } from '../boundary';
+import { STRUCTURAL_TYPES } from '../controls';
 import { createMappedView, getExtent, sliceView } from '../source';
 
 import { trimSpace, trimSpaceStart, trimSpaceEnd } from '../whitespace';
@@ -149,8 +150,9 @@ function readAnnotatedRow(params: AnnotatedRowParams): TableRowInput | null {
   const { lines, index, header, context } = params;
   if (
     context.options.profile === 'commonmark' ||
-    (header.namespace && header.namespace !== 'common') ||
-    (header.type && header.type !== 'row')
+    (header.type
+      ? STRUCTURAL_TYPES[header.type] === undefined
+      : header.namespace && header.namespace !== 'common')
   ) {
     return null;
   }

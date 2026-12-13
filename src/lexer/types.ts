@@ -49,7 +49,6 @@ export interface BlockEvent {
   body?: SourceView;
   /** explicit source type selector, distinct from inferred native type */
   selector?: string;
-  shouldMergeList?: boolean;
   listMarker?: string;
   children?: BlockEvent[];
   inline?: SourceView;

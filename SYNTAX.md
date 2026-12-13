@@ -169,6 +169,16 @@ Rows and cells remain restricted native structures:
 
 Each closing assertion belongs to the locally annotated target. Structural annotations do not create arbitrary child types inside `list`, `table`, or `tableRow`.
 
+The type selectors `item`, `row`, and `cell` name a native list item, table row, and table cell. Over a list or table target they annotate its first item or row, and inside a table cell they annotate that cell; an unqualified selector resolves its namespace through configuration, while a written namespace is kept. A native node of another type, such as `:: row #x - A ;;`, is a parse error under any namespace. Over any other target, such as a heading, paragraph, thematic break, or several blocks, `common:` is likewise an error, while any other or absent namespace names an application construct.
+
+A type selector over an indented list therefore annotates its first item, whereas a namespace-only or anonymous header over the same body annotates the list container. A namespace-only one-line annotation targets its whole one-item list, so this source holds three lists:
+
+```mdcx
+- A
+:: notion: #b - B ;;
+- C
+```
+
 ### Closing markers
 
 A closer is an aligned own-line `;;` with an optional `#ref`. It verifies the innermost owning MDCX annotation, never searches ancestors, never declares identity, and never reparents children.

@@ -1,5 +1,10 @@
 import { recognizeBlocks } from '../block';
-import { annotateEvent, assertCloser, readHeader } from '../block/mdcx';
+import {
+  annotateEvent,
+  assertCloser,
+  readHeader,
+  readOneLineTarget,
+} from '../block/mdcx';
 import { sliceView, getExtent } from '../source';
 
 import { trimSpace } from '../whitespace';
@@ -8,6 +13,7 @@ import { readBody } from './body';
 
 import { readMarker } from './marker';
 
+import type { BlockHeader } from '../controls';
 import type { BlockEvent, SourceContext, SourceLine } from '../types';
 
 import type { ItemBody } from './body';
@@ -22,6 +28,17 @@ interface ItemResult {
   next: number;
   spread: boolean;
   marker: ListMarker;
+}
+
+/** item marker line resolved through its optional annotation header */
+interface ItemOpening {
+  header: BlockHeader | null;
+  /** line holding the list marker, confined to the target of a one-line header */
+  line: SourceLine;
+  /** index of the physical line holding the list marker */
+  markerIndex: number;
+  /** terminal closer of a one-line header, absent for other openings */
+  closer?: string;
 }
 
 /**
@@ -43,10 +60,17 @@ export function readItem(
     return null;
   }
 
-  const { header, markerIndex, line, current } = recognized;
-  const owned = readBody({ ...input, index: markerIndex }, current, line);
+  const { header, markerIndex, line, current, closer } = recognized;
+  // a one-line header confines the item body to its own inline target
+  const owned = readBody(
+    closer === undefined
+      ? { ...input, index: markerIndex }
+      : { ...input, lines: [line], index: 0 },
+    current,
+    line,
+  );
   const content = buildContent(owned, context);
-  let end = owned.end;
+  let end = closer === undefined ? owned.end : index + 1;
   let event: BlockEvent = {
     type: 'listItem',
     ...content,
@@ -57,7 +81,9 @@ export function readItem(
     event = annotateEvent(event, { ...header, type: undefined }, context);
     const closing = lines[end];
 
-    if (closing?.view.text.startsWith(';;')) {
+    if (closer !== undefined) {
+      assertCloser(closer, header, { context, view: opening.view });
+    } else if (closing?.view.text.startsWith(';;')) {
       assertCloser(closing.view.text, header, {
         context,
         view: closing.view,
@@ -92,35 +118,26 @@ function readItemOpening(
   input: ListInput,
   initial: ListMarker | undefined,
   opening: SourceLine,
-): {
-  header: ReturnType<typeof readHeader>;
-  markerIndex: number;
-  line: SourceLine;
-  current: ListMarker;
-} | null {
-  const { lines, index, context } = input;
-  const header =
-    context.options.profile !== 'commonmark'
-      ? readHeader(opening.view, context)
-      : null;
+): (ItemOpening & { current: ListMarker }) | null {
+  const resolved = readOpening(input, opening);
+
+  if (!resolved) {
+    return null;
+  }
+
+  const { header, line, closer } = resolved;
 
   if (header && header.type !== 'item' && (header.type || header.namespace)) {
     return null;
   }
 
+  // an own-line header over an indented body annotates the whole list
   if (
     !initial &&
     header &&
-    (header.content < opening.view.text.length ||
-      lines[index + 1]?.view.text.startsWith(' '))
+    closer === undefined &&
+    line.view.text.startsWith(' ')
   ) {
-    return null;
-  }
-
-  const markerIndex = header ? index + 1 : index;
-  const line = lines[markerIndex];
-
-  if (!line) {
     return null;
   }
 
@@ -131,7 +148,7 @@ function readItemOpening(
       (current.ordered !== initial.ordered ||
         current.delimiter !== initial.delimiter))
     ? null
-    : { header, markerIndex, line, current };
+    : { ...resolved, current };
 }
 
 /**
@@ -230,12 +247,46 @@ function readFollowingMarker(
   input: ListInput,
   index: number,
 ): ListMarker | null {
-  const { lines, context } = input;
-  const line = lines[index];
+  const line = input.lines[index];
+  const resolved = line && readOpening({ ...input, index }, line);
+
+  return resolved ? readMarker(resolved.line.view.text) : null;
+}
+
+/**
+ * locates the marker line behind an optional own-line or one-line header
+ * @param input mapped source and shared parser context
+ * @param opening existing source line at the input index
+ * @returns the marker line, or null without a target line or one-line closer
+ */
+function readOpening(
+  input: ListInput,
+  opening: SourceLine,
+): ItemOpening | null {
+  const { lines, index, context } = input;
   const header =
-    context.options.profile !== 'commonmark' && line
-      ? readHeader(line.view, context)
+    context.options.profile !== 'commonmark'
+      ? readHeader(opening.view, context)
       : null;
 
-  return readMarker(lines[index + (header ? 1 : 0)]?.view.text ?? '');
+  if (!header) {
+    return { header, line: opening, markerIndex: index };
+  }
+
+  if (header.content < opening.view.text.length) {
+    const oneLine = readOneLineTarget(opening, header);
+
+    return (
+      oneLine && {
+        header,
+        line: oneLine.target,
+        markerIndex: index,
+        closer: oneLine.closer,
+      }
+    );
+  }
+
+  const line = lines[index + 1];
+
+  return line ? { header, line, markerIndex: index + 1 } : null;
 }
