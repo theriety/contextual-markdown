@@ -11,6 +11,7 @@ describe('mod:index', () => {
       'ValidationError',
       'diff',
       'parse',
+      'select',
       'stringify',
     ]);
   });
