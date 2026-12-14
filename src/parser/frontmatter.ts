@@ -11,7 +11,7 @@ import { ParseError } from './errors';
 
 import type { SourceContext, SourceLine } from '#lexer/types';
 
-import type { Attributes } from '#types';
+import type { Attributes, SourceRange } from '#types';
 
 import type { AnnotationContext } from './annotation';
 
@@ -19,6 +19,8 @@ import type { AnnotationContext } from './annotation';
 export interface FrontMatterResult {
   attributes: Attributes;
   lines: readonly SourceLine[];
+  /** extent of the YAML body between the fences, when the source has front matter */
+  range?: SourceRange;
 }
 
 const MAX_FRONT_MATTER_BYTES = 65_536;
@@ -60,6 +62,10 @@ export function readFrontMatter(
 
   const body = joinViews(lines.slice(1, end).map((line) => line.view));
   const source = body.text;
+  const range = context.locate(
+    first.view.mapOffset(0),
+    closing.view.mapOffset(0),
+  );
 
   if (new TextEncoder().encode(source).length > MAX_FRONT_MATTER_BYTES) {
     throw new ParseError(
@@ -69,7 +75,7 @@ export function readFrontMatter(
   }
 
   if (!source.trim()) {
-    return { attributes: {}, lines: lines.slice(end + 1) };
+    return { attributes: {}, lines: lines.slice(end + 1), range };
   }
 
   const annotationContext = {
@@ -87,6 +93,7 @@ export function readFrontMatter(
   return {
     attributes: parseFrontMatterMapping(source, annotationContext),
     lines: lines.slice(end + 1),
+    range,
   };
 }
 

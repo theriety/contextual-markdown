@@ -31,10 +31,40 @@ export function hasSelectedMetadata(
   context: WriterContext,
 ): boolean {
   return (
-    context.includes.includes('type') ||
+    writesType(node, context) ||
     (context.includes.includes('reference') && node.ref !== undefined) ||
     (context.includes.includes('attributes') &&
       Object.keys(node.attributes ?? {}).length > 0)
+  );
+}
+
+/**
+ * checks whether a node's classification is written
+ * @param node semantic node
+ * @param node.kind namespace that classifies the node, `common` when absent
+ * @param context inclusion policy
+ * @returns whether `type` is included and selects the node
+ */
+export function writesType(
+  node: { readonly kind?: string },
+  context: WriterContext,
+): boolean {
+  return (
+    context.includes.includes('type') &&
+    (context.isClassified?.(node.kind ?? 'common') ?? true)
+  );
+}
+
+/**
+ * checks whether every node's classification is written, which selects the
+ * explicit source forms that keep each node apart; with only some nodes
+ * classified, the rest keep their plain forms
+ * @param context inclusion policy
+ * @returns whether `type` is included for every node
+ */
+export function writesEveryType(context: WriterContext): boolean {
+  return (
+    context.includes.includes('type') && context.isClassified === undefined
   );
 }
 

@@ -7,7 +7,7 @@ import {
 import { isMarkdownShape } from '#tree';
 
 import { StringifyError } from '../errors';
-import { hasMetadata, hasSelectedMetadata } from '../metadata';
+import { hasMetadata, hasSelectedMetadata, writesEveryType } from '../metadata';
 import { formatAssociationLabel } from '../resource';
 
 import type { InlineSink } from '#syntax/inline/types';
@@ -204,7 +204,7 @@ function getNodeSignatures(
     return undefined;
   }
 
-  if (!context.includes.includes('type') && !isMarkdownShape(node)) {
+  if (!writesEveryType(context) && !isMarkdownShape(node)) {
     return getChildrenSignatures(node.children, hasResources, context);
   }
 
@@ -240,7 +240,7 @@ function getNodeSignatures(
     return undefined;
   }
 
-  return !context.includes.includes('type') && children.length === 0
+  return !writesEveryType(context) && children.length === 0
     ? children
     : [getParentSignature(node.type, children)];
 }

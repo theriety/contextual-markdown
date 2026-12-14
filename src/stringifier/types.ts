@@ -15,6 +15,8 @@ export interface WriterContext {
   profile: 'mdcx' | 'commonmark';
   closingMarkers: ClosingMarkerPolicy;
   includes: NonNullable<StringifyOptions['includes']>;
+  /** selects by namespace the nodes whose classification `type` writes; every node when absent */
+  isClassified?: (kind: string) => boolean;
   definitions: ReadonlySet<string>;
   isInTable?: boolean;
   isInReferenceLabel?: boolean;

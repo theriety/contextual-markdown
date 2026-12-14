@@ -172,6 +172,7 @@ export function createContext(
     source,
     options,
     definitions: new Map(),
+    extents: new Map(),
     locate: (start, end) => ({
       start: getPosition(start),
       end: getPosition(end),

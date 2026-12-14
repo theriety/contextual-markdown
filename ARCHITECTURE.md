@@ -48,7 +48,7 @@ src
 │   ├── inline.ts + inline/     # inline AST construction and annotation ownership
 │   ├── annotation.ts + annotation/ # restricted mapping composition and validation
 │   ├── adapters.ts + adapters/ # body hook dispatch and fragment source mapping
-│   └── build.ts, errors.ts, frontmatter.ts, types.ts
+│   └── build.ts, errors.ts, extents.ts, frontmatter.ts, types.ts
 ├── tree
 │   ├── validation.ts + validation/ # shape, containment, metadata, range, record, and adapter registration checks
 │   └── normalize.ts, resolution.ts, traversal.ts
@@ -60,6 +60,7 @@ src
 ├── differ                       # delta, similarity, indexing, matching, and operations
 ├── validator             # schema types, root narrowing, attribute and content-model checks
 ├── selector              # query types, attribute conditions, and heading sections
+├── patcher               # edit checks, target resolution, splice planning, rendering, post-condition
 ├── types                 # local recursive structural interfaces
 ├── mdcx.ts               # immutable document object: json, get, select, stringify, diff
 ├── parse.ts              # document and fragment parsing entry points
@@ -68,6 +69,7 @@ src
 ├── hash.ts               # version-tagged digest of one node's canonical content
 ├── validate.ts           # schema validation entry point used by Mdcx.validate
 ├── select.ts             # node selection entry point
+├── patch.ts              # source patching entry point
 └── index.ts              # minimal public exports: entry points, Mdcx, errors, types
 spec
 ├── commonmark            # pinned fixtures, faithful renderer, registry, reports
@@ -89,6 +91,7 @@ spec
 | `syntax/inline`                           | Resolve code runs, bracket roles, escapes, delimiter eligibility, resources, and labels once    |
 | `parser/annotation.ts` and helpers        | Validate the restricted YAML/JSON attribute model and resource limits                           |
 | `parser/frontmatter.ts`                   | Read one bounded document metadata mapping                                                      |
+| `parser/extents.ts`                       | Record where each node's attribute mapping, reference and front matter are written, for `patch` |
 | `parser/build.ts`                         | Build semantic nodes, apply namespace selection, validate source ownership, run transformations |
 | `parser/adapters.ts`                      | Dispatch body hooks with package recursion, fallback, and envelope retention                    |
 | `tree/validation.ts` and helpers          | Check complete external shapes, containment, attributes, identities, and cycles                 |
@@ -102,6 +105,7 @@ spec
 | `stringifier/text.ts`                     | Escape literal text for the active Markdown context                                             |
 | `validator` and `validate.ts`             | Check a frozen tree against a content-model schema without changing it                          |
 | `selector` and `select.ts`                | Pick nodes by node-level criteria with their paths and source ranges, without changing the tree |
+| `patcher` and `patch.ts`                  | Edit source in place by node, then prove the result parses back to the requested edits          |
 | `differ`                                  | Match snapshots and generate explicit source/target paths without synthesizing references       |
 | `hash.ts`                                 | Digest `normalizeNode` output under a normalizer version tag, so equal meaning hashes equal     |
 
@@ -276,6 +280,50 @@ A tight list item whose paragraph is followed by another paragraph or a definiti
 Reference links and images require a matching definition in the document being serialized. This also applies to shortcut and collapsed references. A standalone reference without that document context fails; the writer never invents a definition or substitutes text.
 
 An HTML literal must occupy exactly one native HTML block. For example, incomplete `<foo`, a trailing blank line after `<div>`, or prose after a closed `<style>` block cannot be emitted as one unchanged HTML node. These values fail explicitly. An unclosed `<style>` block remains representable: the MDCX annotation boundary closes its ownership without adding an HTML end tag.
+
+## Source patching
+
+`patch` edits source text, not the tree. `stringify` would normalize every byte it writes, so `patch` writes only the spans its edits name and copies the rest of the source unchanged.
+
+```mermaid
+flowchart LR
+  source[Source] --> parse[parseWithExtents]
+  parse --> plan[planPatch: check, resolve, splice]
+  plan --> apply[Apply splices from the end backwards]
+  apply --> reparse[parse]
+  reparse --> verify[verify post-condition]
+  verify --> schema[Optional schema check]
+```
+
+| Module                                                            | Responsibility                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `patcher/edits.ts`                                                | Reject malformed edits and non-JSON attribute values with `TypeError` before any planning                                                                                                                                      |
+| `patcher/targets.ts`                                              | Resolve a match or query to one sibling run; refuse a match whose node or extent changed as `stale`                                                                                                                            |
+| `patcher/plan.ts`                                                 | Plan every edit against the original source, group attribute changes per node, refuse overlapping splices                                                                                                                      |
+| `patcher/removal.ts` and `patcher/removal/`                       | Remove nodes with the spaces or lines they own, merge removals of siblings that touch or that only spaces on one line separate (`runs.ts`), and let insertions and text edits beside a removal take its place (`placement.ts`) |
+| `patcher/attributes.ts` and `patcher/mapping.ts`                  | Edit a written mapping or front matter in place through YAML source ranges, or add the narrowest annotation the node's place allows                                                                                            |
+| `patcher/nodes.ts`, `patcher/layout.ts`, `patcher/indentation.ts` | Write replacements and insertions in the layout of their place: block, list item, table row or cell, or phrasing, keeping container prefixes and indentation                                                                   |
+| `patcher/replacement.ts`                                          | Find a `replaceText` search in a node's content and continue each new line in the container of the block the match is in                                                                                                       |
+| `patcher/lines.ts`                                                | Find line and blank-line boundaries for LF, CRLF and bare CR sources alike                                                                                                                                                     |
+| `patcher/verification.ts` and `patcher/verification/expected.ts`  | Build each edited parent's expected children from the plan and match the reparsed children against them by position                                                                                                            |
+| `patcher/text.ts`                                                 | Check that edited phrasing reads as its kept text with the inserted content's text in place, parsing inserted source with the document's definitions                                                                           |
+| `patcher/errors.ts`                                               | `PatchError` and its codes, attributed to the failing edit; a `StringifyError` while writing content becomes `unsupported`                                                                                                     |
+
+The metadata extents are internal. `parseWithExtents` records them in a table keyed by node type and source offsets. A public node's `range` and `NodeMatch.range` stay plain `SourceRange` values, and no extent field reaches a public node.
+
+Every splice is computed from the original source. Splices are applied in descending offset order, so earlier offsets stay valid. Planning refuses two splices that overlap or insert at one offset, because their order would be ambiguous.
+
+The post-condition makes a wrong edit fail instead of returning corrupted source. `verify` walks the original and reparsed trees together from the root. For each parent an edit changes at or below, `patcher/verification/expected.ts` builds the expected child list from the plan, and the reparsed children are matched against it by position, never by searching for a type:
+
+- A kept child the batch does not touch must hash as before. A kept child edited within keeps its type, namespace and reference, takes the requested attributes, and is checked the same way one level down.
+- An inserted node must hash as the content. Inserted source text must form exactly one block child, or any run of inline children. A row written from source, or holding a text edit, must keep every written cell.
+- In inline content, plain text merges with its neighbours, so only children with metadata are matched by position, and the parent's text must read as its kept text with the inserted content's own text in place, so inserted markup cannot absorb a neighbour. That text is compared as the parser leaves it, with runs of whitespace as one space and the edges trimmed. A `replaceText` splice may reshape only the inline children it overlaps: they are expected as their source with the splice applied, read like inserted source, and another edit that targets one of them is refused. A code block holding a text edit must hold its original value with each requested replacement where its splice maps into the value: value lines end as their source lines do, so a search may span a container prefix or code indentation.
+- A list or item edited within keeps whether it is loose, unless a structural edit changes its children or, for a list, its items' children.
+- GFM pads a short row with empty cells that have no source. They are not expected children, and the patched row may end with any number of them. Every written cell, empty or not, is a real child, so a row with more cells than its table is refused.
+
+Any mismatch throws `invalid-result`.
+
+Node content is written by the shared stringifier with every metadata selection included. A `WriterContext.isClassified` predicate omits the `common:` selector, so inserted nodes take the plain form a person would write. Writer contexts that do not set the predicate write exactly as before.
 
 ## 🎯 Structural specification targets
 

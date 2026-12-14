@@ -3,6 +3,7 @@ export type {
   Attributes,
   SourcePosition,
   SourceRange,
+  NodeShape,
   NodeMetadata,
   NativeMetadata,
   HeadingDepth,

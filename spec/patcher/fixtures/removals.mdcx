@@ -1,0 +1,48 @@
+# Removals :x[1] :x[2] ##
+
+## LIB03 :x[open] :x[done]
+
+Intro text
+*alone*
+continues here.
+
+> quote line
+> *alone in quote*
+> more quote
+
+> last quote
+> *alone at the end*
+
+- task
+  :x[open]
+- next
+  - nested
+    *alone*
+  - after
+
++ *first*
+  rest of item
+
+1. one
+   :x[1]
+2. two
+
+| head | more |
+| ---- | ---- |
+| a *b* *c* | d |
+| e *f* | *g* h |
+
+z *a `b` `c`* d and [a `b` `c`](u) e
+
+word *b* *c*\
+next line
+
+lead :x[1] :x[2] mid :x[3] :x[4]
+
+- ```
+  first line
+  second line
+  ```
+
+    indented first
+    indented second

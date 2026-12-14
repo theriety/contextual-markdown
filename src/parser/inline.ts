@@ -1,5 +1,8 @@
+import { mergeMetadataRange } from '#lexer/controls';
+
 import { InlineScanner } from '#syntax/inline/scanner';
 
+import { readExtents, recordExtents } from './extents';
 import {
   buildAnnotation,
   readInlineSelector,
@@ -10,7 +13,9 @@ import { AST_SINK } from './inline/sink';
 
 import type { SourceContext, SourceView } from '#lexer/types';
 
-import type { MdcxPhrasingContent } from '#types';
+import type { MdcxPhrasingContent, SourcePosition, SourceRange } from '#types';
+
+import type { InlineSuffix } from './inline/annotation';
 
 /**
  * resolves a complete inline region using original source coordinates
@@ -53,16 +58,11 @@ export function parseInline(
                   position: range.start,
                   explicitKinds,
                 });
-                const positioned = {
-                  ...node,
-                  range: {
-                    start: range.start,
-                    end: context.locate(
-                      view.mapOffset(suffix.end),
-                      view.mapOffset(suffix.end),
-                    ).end,
-                  },
-                };
+                const positioned = locateAnnotation(node, suffix, {
+                  view,
+                  context,
+                  start: range.start,
+                });
                 const explicitKind =
                   selector.kind ??
                   (selector.type === undefined &&
@@ -85,4 +85,43 @@ export function parseInline(
   } finally {
     context.budget.leave();
   }
+}
+
+/**
+ * places a built annotation at its source extent, including its suffix
+ * @param node annotation built from its selector, suffix and children
+ * @param suffix the annotation's metadata suffix and where it ends
+ * @param source mapped region, document context and the annotation's first position
+ * @param source.view mapped source region
+ * @param source.context shared document context
+ * @param source.start position of the annotation's opening colon
+ * @returns the annotation with its range; the extents of its mapping and reference are recorded in the context
+ */
+function locateAnnotation<N extends { type: string; range?: SourceRange }>(
+  node: N,
+  suffix: InlineSuffix,
+  source: { view: SourceView; context: SourceContext; start: SourcePosition },
+): N & { range: SourceRange } {
+  const { view, context, start } = source;
+  const positioned = {
+    ...node,
+    range: {
+      start,
+      end: context.locate(
+        view.mapOffset(suffix.end),
+        view.mapOffset(suffix.end),
+      ).end,
+    },
+  };
+  // an anonymous annotation keeps the extents its target already recorded
+  // for metadata it does not supply itself
+  recordExtents(
+    context,
+    positioned,
+    mergeMetadataRange(readExtents(context.extents, node), suffix, {
+      hasOuterAttributes: Object.keys(suffix.attributes ?? {}).length > 0,
+    }),
+  );
+
+  return positioned;
 }
