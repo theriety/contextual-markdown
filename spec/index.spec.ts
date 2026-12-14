@@ -14,6 +14,7 @@ describe('mod:index', () => {
       'hash',
       'parse',
       'patch',
+      'search',
       'select',
       'stringify',
     ]);

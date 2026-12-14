@@ -384,6 +384,7 @@ See [worked examples](EXAMPLE.md) for recursive inline content, HTML, tables, an
 | `stringify(doc, options?)`       | Serialize an `Mdcx` or a plain validated, representable tree deterministically         |
 | `diff(source, target)`           | Compare `Mdcx` or plain snapshots without mutating them or generating refs             |
 | `select(doc, query)`             | Pick nodes from an `Mdcx` or plain tree by node-level criteria; see below              |
+| `search(docs, query, options?)`  | Find nodes in one or more documents and return them as an MDCX hits document           |
 | `patch(source, edits, options?)` | Edit MDCX source by node, keeping every byte outside the edited spans; see below       |
 | `hash(input)`                    | Hash one document, block, or inline node's canonical content as `mdcx-c1:sha256:<hex>` |
 
@@ -444,6 +445,54 @@ select(doc, { span: { from: 'event-1', to: 'event-9' } });
 ```
 
 `doc.select(query)` is the same as `select(doc, query)`.
+
+### Searching
+
+`search(documents, query, options?)` finds nodes and writes them as one MDCX document an agent can read instead of the sources. `documents` is one `Mdcx` or plain tree, or a list of `{ uri, document }` with distinct, nonempty `uri`s; `query` is a `NodeQuery` or a predicate asked about every node's `NodeMatch`, `references` included. Nothing is modified.
+
+The result's front matter is `{ kind: mdcx, type: hits, count, shown, query }`: `count` counts every hit after the cursor, `shown` how many are written, and `query` repeats the query with patterns written as `/source/flags` and functions left out (no `query` for a predicate). Each hit is one `mdcx:hit` block, in document order, a node's attribute hits before its block hit:
+
+| Attribute  | Holds                                                                        |
+| ---------- | ---------------------------------------------------------------------------- |
+| `document` | The `uri` of the document, when several were given                           |
+| `line`     | The line the hit's node starts on, absent for a tree built without positions |
+| `path`     | The child indexes from the root to that node                                 |
+| `source`   | The nearest ref on the node at `path` or above it, else that node's position |
+| `field`    | The attribute a `matches` condition or an attribute reference was found in   |
+| `cell`     | `[row, column]` of a table cell, the header row being `0`                    |
+
+- A hit copies the block it found, without source positions. An inline node is found in the paragraph, heading, or cell holding it, and several in one block give one hit. A table cell is copied as a paragraph, a list item inside its list, and a table row inside its table; an empty cell and the document root are copied as nothing. A ref an earlier hit in the result already wrote, in the same namespace, is left out of later copies, so the result stays a valid document when one hit holds another or documents share refs.
+- With `text`, every occurrence in a copied paragraph, heading, or cell is wrapped in `:mdcx:mark[…]{ term, line, col }`: `term` is the index of the pattern among those given, and `line` and `col` locate the occurrence in the source when it can be known (`col` only where the text is written as is, without escapes or line breaks). A code span is marked whole, with its `line` when it sits on one line and no `col`. An occurrence across inline nodes is marked in each piece. A code or math block hit is copied unmarked.
+- An attribute match gives a hit naming the attribute in `field`: a `matches` hit holds the attribute's strings, joined by `, `, as a marked paragraph; a `refersTo` hit through an attribute holds nothing. A reference in a link gives a hit for its block. With `axis`, the neighbours are copied whole and name no field.
+- A position names a node that carries no ref: `/` followed by the child indexes of `path`, such as `/3/1`, and `/` for the root. An attribute is named by its node's ref or position, `/`, and its name: `T1/owner`, `/3/1/owner`, and `//currentTask` (or `/currentTask`) for front matter. A `#` splits off a document only where the text before it is a searched `uri`, so an attribute name may hold `#`. A cursor that reads several ways, such as `/3/1` (node `/3/1`, or attribute `1` of node `/3`), must name exactly one place; give such a node a ref to name it.
+- `options.limit` writes at most that many hits, `0` writing none. `options.cursor` names where the next page starts, by ref or position, alone, after `#`, or as `uri#…` among several documents: after a node and everything inside it, or after an attribute's hit (after the node's own hits when that attribute has none). Passing the last hit's `source` continues past the node it names; to resume right after the last hit, pass its position, with `/field` for a field hit. A limit that is not a whole number throws `RangeError`, as does a cursor naming no node or attribute, or several places (name the document as `uri#…` when documents share a ref or position); malformed documents, queries, and options throw `TypeError`.
+
+Write the result with `type` and `defaultNodeKind: 'common'`, the mode a reader using default options reads back:
+
+```ts
+const hits = search(
+  [
+    { uri: 'state.mdcx', document: state },
+    { uri: 'journal.mdcx', document: journal },
+  ],
+  { text: 'lease', within: { node: ['state:task', 'state:entry'] } },
+  { limit: 2 },
+);
+
+stringify(hits, {
+  includes: ['meta', 'type', 'reference', 'attributes'],
+  defaultNodeKind: 'common',
+});
+// ---
+// { kind: mdcx, type: hits, count: 4, query: { text: lease, within: { node: [ state:task, state:entry ] } }, shown: 2 }
+// ---
+//
+// :: mdcx:hit { document: state.mdcx, line: 14, path: [ 2, 1 ], source: T1 }
+//   The :mdcx:mark[lease]{ col: 7, line: 14, term: 0 } must be held before writing.
+//
+// :: mdcx:hit { document: state.mdcx, line: 16, path: [ 2, 2 ], source: T1 }
+//   Free it after the :mdcx:mark[`lease`]{ line: 16, term: 0 } check passes.
+```
 
 ### Patching source
 
