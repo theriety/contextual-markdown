@@ -111,7 +111,6 @@ describe('public semantic preservation obligations', () => {
       children: [
         {
           type: 'table',
-          align: [null],
           children: [
             {
               type: 'tableRow',
@@ -166,7 +165,6 @@ describe('public semantic preservation obligations', () => {
           children: [
             {
               type: 'table',
-              align: [null],
               children: [
                 {
                   type: 'tableRow',

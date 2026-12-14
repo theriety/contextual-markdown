@@ -1,5 +1,7 @@
 export { diff } from '#diff';
 
+export { hash } from '#hash';
+
 export { Mdcx } from '#mdcx';
 
 export { parse } from '#parse';

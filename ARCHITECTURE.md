@@ -65,6 +65,7 @@ src
 ├── parse.ts              # document and fragment parsing entry points
 ├── stringify.ts          # document writer entry point
 ├── diff.ts               # semantic comparison entry point
+├── hash.ts               # version-tagged digest of one node's canonical content
 ├── validate.ts           # schema validation entry point used by Mdcx.validate
 ├── select.ts             # node selection entry point
 └── index.ts              # minimal public exports: entry points, Mdcx, errors, types
@@ -102,6 +103,7 @@ spec
 | `validator` and `validate.ts`             | Check a frozen tree against a content-model schema without changing it                          |
 | `selector` and `select.ts`                | Pick nodes by node-level criteria with their paths and source ranges, without changing the tree |
 | `differ`                                  | Match snapshots and generate explicit source/target paths without synthesizing references       |
+| `hash.ts`                                 | Digest `normalizeNode` output under a normalizer version tag, so equal meaning hashes equal     |
 
 ### State transitions
 

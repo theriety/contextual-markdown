@@ -17,7 +17,7 @@ export {
 
 export { validateAdapters } from './validation/adapters';
 
-export { normalize, normalizeNode } from './normalize';
+export { normalize, normalizeNode, CANONICAL_VERSION } from './normalize';
 
 export {
   resolveNodeKind,
