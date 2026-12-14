@@ -1,4 +1,4 @@
-import { validateAdapters } from '#tree';
+import { isNodeKind, validateAdapters } from '#tree';
 
 import { StringifyError } from './errors';
 
@@ -15,11 +15,17 @@ export function createWriterContext(
   if (
     Object.keys(options).some(
       (key) =>
-        !['profile', 'closingMarkers', 'includes', 'adapters'].includes(key),
+        ![
+          'profile',
+          'closingMarkers',
+          'includes',
+          'adapters',
+          'defaultNodeKind',
+        ].includes(key),
     )
   ) {
     throw new StringifyError(
-      'Unknown stringifier option. Use profile, closingMarkers, includes, and adapters only.',
+      'Unknown stringifier option. Use profile, closingMarkers, includes, adapters, and defaultNodeKind only.',
     );
   }
 
@@ -30,6 +36,7 @@ export function createWriterContext(
     profile = 'mdcx',
     closingMarkers = 'auto',
     includes = ['meta', 'reference', 'attributes', 'closing'],
+    defaultNodeKind,
   } = options;
 
   if (
@@ -51,11 +58,27 @@ export function createWriterContext(
     );
   }
 
+  validateDefaultNodeKind(defaultNodeKind);
+
   return {
     adapters,
     profile,
     closingMarkers,
     includes,
+    ...(defaultNodeKind !== undefined && { defaultNodeKind }),
     definitions: new Set(),
   };
+}
+
+/**
+ * checks that the default kind names a namespace
+ * @param defaultNodeKind the kind a reader assigns unannotated nodes
+ * @throws {StringifyError} when it is not a namespace identifier
+ */
+function validateDefaultNodeKind(defaultNodeKind: unknown): void {
+  if (defaultNodeKind !== undefined && !isNodeKind(defaultNodeKind)) {
+    throw new StringifyError(
+      'Invalid defaultNodeKind option. Expected a namespace identifier.',
+    );
+  }
 }

@@ -299,6 +299,8 @@ The shared recursive writer applies `includes` without mutating the input AST. I
 
 `includes: []` emits Markdown without annotations or front matter. Excluded types and metadata may be unrecoverable; callers needing those semantics must include them explicitly. The former `omitAnnotations` option is replaced by this inclusion list.
 
+With `defaultNodeKind`, `type` leaves out the kind a reader parsing with the same `defaultNodeKind` assigns back: that kind for a block, and for phrasing only when an annotation or its named form marks it, as unannotated phrasing stays `common`. A node written in its named form keeps its type alone, as `::note`, `:tag[...]`, or `:: list` for an application list. A shortcut reference that opens a paragraph is written in collapsed form, `[x][]`, before a node written from `:`, as `[x]:` would start a definition; it reads back as a collapsed reference. Text escapes only punctuation that would open syntax where it stands: a period after a leading number, a line-start `#`, `>`, `+`, `-`, `=` or `$`, and always `\`, `` ` ``, `*`, `_`, `[`, `]`, `<`, `|` and `~`. A paragraph's soft line breaks are written literally, except at its edges and beside a hard break, inline HTML, or a code span fenced by a backtick run, where a line start would change what they mean; a heading, table cell or annotation label encodes them as `&#10;`.
+
 The default closing policy is `auto`. Optional closers require `closing` in the inclusion list:
 
 | Policy | Optional multiline closers                                                   |

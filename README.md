@@ -391,13 +391,22 @@ See [worked examples](EXAMPLE.md) for recursive inline content, HTML, tables, an
 
 `ParseOptions<A>` contains `profile`, `mode`, `onDiagnostic`, `defaultNodeKind`, `resolveNodeKind`, `document`, `onNode`, and `adapters`. Strict mode is the default. Recovery requires an `onDiagnostic` callback and reports authorized repairs; it does not make invalid structure an unqualified successful parse.
 
-`StringifyOptions` contains `profile`, `closingMarkers`, `includes`, and `adapters`.
+`StringifyOptions` contains `profile`, `closingMarkers`, `includes`, `defaultNodeKind`, and `adapters`.
 
 ```ts
 includes?: Array<'meta' | 'type' | 'reference' | 'attributes' | 'closing'>
 ```
 
 The default is `['meta', 'reference', 'attributes', 'closing']`. `meta` controls the whole document front matter, including root classification, reference, and attributes; `type` controls block/inline kind and type selectors; `reference` controls occurrence references; `attributes` controls nonredundant attributes; `closing` permits optional closing markers. `includes: []` emits Markdown without front matter or annotations. Excluded classifications are never silently reintroduced: include `type` when the body and registered recognizers cannot recover the required classification. Serialization uses the same recursive writer for every selection.
+
+`defaultNodeKind` names the kind a reader assigns unannotated nodes, as the parse option of the same name does. With `type` included, the writer then leaves out every kind that reader assigns back (that kind for blocks and annotated phrasing, `common` for unannotated phrasing), writing an application type alone (`::note`, `:tag[...]`) and nothing for a type the Markdown body shows, and writes the others in full; without it, every classification is written. Pass the value the reader will parse with, or the kinds will not round-trip.
+
+```ts
+// an agent reads with defaultNodeKind 'common', so `common:` selectors are noise
+doc.stringify({ includes: ['type', 'attributes'], defaultNodeKind: 'common' });
+```
+
+Text is escaped only where a character would otherwise open syntax, and soft line breaks in a paragraph are written as line breaks.
 
 ### Selecting nodes
 
