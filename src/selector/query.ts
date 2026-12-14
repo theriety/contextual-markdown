@@ -1,6 +1,9 @@
 import { isRecord } from '#tree/validation/record';
 import { isNodeSelector } from '#validator/schema';
 
+import { isRefersTo } from './references';
+import { isTextCriterion } from './text';
+
 import type { NodeQuery } from './types';
 
 /** fields a node query may carry */
@@ -13,6 +16,8 @@ const QUERY_FIELDS = new Set([
   'row',
   'within',
   'axis',
+  'text',
+  'refersTo',
 ]);
 
 /** neighbour relations a query may follow */
@@ -34,7 +39,8 @@ export function checkQuery(query: unknown): asserts query is NodeQuery {
     }
   }
 
-  const { node, ref, span, where, section, row, within, axis } = query;
+  const { node, ref, span, where, section, row, within, axis, text, refersTo } =
+    query;
 
   checkList('node', node, isNodeSelector);
   checkList('ref', ref, isString);
@@ -50,6 +56,18 @@ export function checkQuery(query: unknown): asserts query is NodeQuery {
 
   if (where !== undefined) {
     checkWhere(where);
+  }
+
+  if (text !== undefined && !isTextCriterion(text)) {
+    throw new TypeError(
+      'Invalid "text" in a node query; use a nonempty string, a regular expression, a nonempty list of these, or { pattern, ignoreCase?, wholeWord? }.',
+    );
+  }
+
+  if (refersTo !== undefined && !isRefersTo(refersTo)) {
+    throw new TypeError(
+      'Invalid "refersTo" in a node query; use a ref or { ref, document?, attributes? }.',
+    );
   }
 
   if (within !== undefined) {
@@ -90,7 +108,7 @@ function checkWhere(where: unknown): void {
   for (const [name, condition] of Object.entries(where)) {
     if (!isCondition(condition)) {
       throw new TypeError(
-        `Invalid condition for attribute "${name}" in a node query; use a scalar or exactly one of equals, in, includes, exists, or not.`,
+        `Invalid condition for attribute "${name}" in a node query; use a scalar, a function, or exactly one of equals, in, includes, exists, matches, or not.`,
       );
     }
   }
@@ -99,12 +117,12 @@ function checkWhere(where: unknown): void {
 /**
  * checks one attribute condition
  * @param condition value to check
- * @returns whether the value is a scalar or a single well-formed operator
+ * @returns whether the value is a scalar, a function, or a single well-formed operator
  */
 function isCondition(condition: unknown): boolean {
   if (
     condition === null ||
-    ['string', 'number', 'boolean'].includes(typeof condition)
+    ['string', 'number', 'boolean', 'function'].includes(typeof condition)
   ) {
     return true;
   }
@@ -129,6 +147,8 @@ function isCondition(condition: unknown): boolean {
       return Array.isArray(operand);
     case 'exists':
       return typeof operand === 'boolean';
+    case 'matches':
+      return isTextCriterion(operand);
     case 'not':
       return isCondition(operand);
     default:
